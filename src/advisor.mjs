@@ -596,7 +596,9 @@ export function analyze({ state: rawState, kb, session = {}, now = Date.now() })
   const round = info?.round ?? state.round ?? 1;
 
   // --- commit logic
-  const commit = !!info && (stage >= 4 || (stage === 3 && round >= 2));
+  // Lock the comp EARLY (from 2-2) so the team can be deployed early: buy comp units, combine/equip guide items, place by role.
+  // Before stage 4 the lock can still pivot when another comp clearly fits the current units/items/augments better.
+  const commit = !!info && (stage >= 3 || (stage === 2 && round >= 2));
   let chosenId = session.chosenCompId ? String(session.chosenCompId) : null;
   let chosen = null;
   let pivotNote = null;
@@ -604,9 +606,12 @@ export function analyze({ state: rawState, kb, session = {}, now = Date.now() })
     if (chosenId) {
       chosen = scored.find((c) => c.compId === chosenId) || null;
       if (chosen) {
-        const alt = scored.find((c) => c.compId !== chosen.compId && c.contest === 0 && c.score > chosen.score + 0.12);
+        const alt = scored.find((c) => c.compId !== chosen.compId && c.contest === 0 && c.score > chosen.score + (stage < 4 ? 0.15 : 0.12));
         if (chosen.contest >= 2 && stage < 5 && alt) {
           pivotNote = `Comp đang chốt (${chosen.name}) bị ${chosen.contest} người tranh — cân nhắc pivot sang ${alt.name}.`;
+          chosen = alt;
+        } else if (stage <= 3 && alt && alt.score > chosen.score + 0.15) {
+          pivotNote = `Đổi hướng sớm (${chosen.name} → ${alt.name}) vì ${alt.name} khớp tướng/đồ/augment hiện có hơn.`;
           chosen = alt;
         }
       }

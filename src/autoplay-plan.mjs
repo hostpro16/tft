@@ -168,15 +168,41 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   if (items.length) {
     const compIdxs = items.map((n, i) => (isItemComponent(kb, n) ? i : -1)).filter((i) => i >= 0);
     if (compIdxs.length >= 2) {
-      const a = compIdxs[0];
-      const b = compIdxs[1];
+      const compItemId = (idx) => String(kb?.findItem?.(items[idx])?.id || "");
+      // Prefer the component pair that builds one of the carry's guide items (comp.unitItems top builds).
+      const guideItems = (() => {
+        const cu = (comp?.units || []).find((u) => normName(u.name) === normName(carryName)) || null;
+        const list = (cu && comp?.unitItems?.[cu.id]) || [];
+        return list.slice(0, 4).map((it) => kb?.findItem?.(it.item)).filter((g) => (g?.composition || []).length === 2);
+      })();
+      let a = compIdxs[0];
+      let b = compIdxs[1];
+      let guideItem = null;
+      outer: for (const g of guideItems) {
+        const want = new Set(g.composition);
+        for (let x = 0; x < compIdxs.length; x++) {
+          for (let y = x + 1; y < compIdxs.length; y++) {
+            const ia = compItemId(compIdxs[x]);
+            const ib = compItemId(compIdxs[y]);
+            if (ia && ib && ia !== ib && want.has(ia) && want.has(ib)) {
+              a = compIdxs[x];
+              b = compIdxs[y];
+              guideItem = g;
+              break outer;
+            }
+          }
+        }
+      }
       return [{
         type: "combine",
         itemSlotA: a,
         itemSlotB: b,
         itemName: items[a],
         otherItemName: items[b],
-        reason: `Ghép đồ "${items[a]}" + "${items[b]}" thành đồ hoàn chỉnh (cột đồ bên trái).`,
+        guideItem: guideItem ? guideItem.nameVi || guideItem.name : null,
+        reason: guideItem
+          ? `Ghép đồ "${items[a]}" + "${items[b]}" thành ${guideItem.nameVi || guideItem.name} theo hướng dẫn comp${carryName ? " cho " + carryName : ""}.`
+          : `Ghép đồ "${items[a]}" + "${items[b]}" thành đồ hoàn chỉnh (cột đồ bên trái).`,
       }];
     }
   }
@@ -189,13 +215,26 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     const chosenIdx = equipIdx >= 0 ? equipIdx : restIdx >= 0 ? restIdx : unknownIdx;
     if (chosenIdx < 0) return wait(900, "Cột đồ chưa đọc được tên món nào — chờ ảnh sau.");
     const chosenItem = items[chosenIdx];
-    const knownKey = carryName && placements[normName(carryName)] != null ? normName(carryName) : Object.keys(placements)[0];
+    // Guide-aware target: the unit whose comp build lists this item (tank items → Braum/Swain), else the carry.
+    let guideOwner = null;
+    const chosenKb = kb?.findItem?.(chosenItem) || null;
+    if (chosenKb && comp?.unitItems) {
+      for (const u of comp.units || []) {
+        const top = comp.unitItems[u.id] || [];
+        if (top.slice(0, 3).some((it) => { const g = kb.findItem(it.item); return g && (g.id === chosenKb.id || normName(g.name) === normName(chosenKb.name)); })) { guideOwner = u.name; break; }
+      }
+    }
+    const preferred = guideOwner || carryName;
+    const pickKey = (name) => (name && placements[normName(name)] != null ? normName(name) : null);
+    const knownKey = pickKey(preferred) || pickKey(carryName) || Object.keys(placements)[0];
     const knownName =
       knownKey == null
         ? null
-        : carryName && normName(carryName) === knownKey
-          ? carryName
-          : [...board, ...bench].find((u) => normName(u.name) === knownKey)?.name || knownKey;
+        : preferred && normName(preferred) === knownKey
+          ? preferred
+          : carryName && normName(carryName) === knownKey
+            ? carryName
+            : [...board, ...bench].find((u) => normName(u.name) === knownKey)?.name || knownKey;
     const slot = knownKey != null ? placements[knownKey] : null;
     if (knownName != null && slot != null) {
       return [{
@@ -204,11 +243,16 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
         itemName: chosenItem,
         boardSlot: slot,
         targetName: knownName,
-        reason: `Lắp đồ "${chosenItem}" cho ${knownName} ở ô board #${slot + 1}.`,
+        reason: `Lắp đồ "${chosenItem}" cho ${knownName} ở ô board #${slot + 1}${guideOwner ? " (đúng hướng dẫn comp)" : ""}.`,
       }];
     }
     // No remembered placement (units placed by hand / mid-game) → let vision find item + champion.
-    const boardTarget = carryName && board.some((u) => normName(u.name) === normName(carryName)) ? carryName : board[0]?.name || null;
+    const boardTarget =
+      preferred && board.some((u) => normName(u.name) === normName(preferred))
+        ? preferred
+        : carryName && board.some((u) => normName(u.name) === normName(carryName))
+          ? carryName
+          : board[0]?.name || null;
     if (boardTarget) {
       return [{
         type: "equipLocated",

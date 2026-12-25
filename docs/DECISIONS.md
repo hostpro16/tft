@@ -67,3 +67,12 @@
 - ✅ **OpenRouter mặc định: `deepseek/deepseek-v4.1-flash-1214`**, fallback `google/gemini-3.1-flash-lite`. Lý do: rẻ hơn (~$0.0003/lần), đọc cột đồ tiếng Việt tốt (test ảnh thật: đủ 9 món, lv/vàng/máu/board/bench đúng), ~1.5–4.6s.
 - ✅ **Tắt reasoning khi gọi OpenRouter** (`reasoning: { enabled: false }` trong `openrouter.mjs`, env `TFT_OPENROUTER_REASONING=1` để bật lại) — vì model reasoning tiêu hết `max_tokens` vào phần suy nghĩ ẩn → `content` rỗng. Đã test cả deepseek lẫn gemini đều nhận tham số này (200 OK).
 - ⚠️ OpenCode CLI free/deploy hiện không ổn định (timeout 30s / 429 free limit) → chỉ là fallback; `GEMINI_API_KEY` cũ 403. OpenRouter key vẫn gọi được paid model (test 200).
+
+
+## F. Chốt đội hình sớm + triển khai sớm (2026-12-25)
+
+- **Chốt comp từ 2-2** (trước đây 3-2/4-1) trong `advisor.mjs` để auto mua đúng tướng comp, ghép/lắp đồ cho carry, xếp vị trí ngay từ đầu; trước stage 4 vẫn cho phép **đổi hướng sớm** nếu comp khác khớp hơn ≥ 0.15 điểm (và pivot khi bị ≥2 người tranh).
+- **Ghép đồ theo hướng dẫn comp**: chọn cặp component tạo ra món trong `unitItems` top của carry (vd Infinity Edge = B.F. Sword + Sparring Gloves; Guinsoo = Cung Gỗ + Gậy Quá Khổ; Shojin = Tear + B.F. Sword).
+- **Lắp đồ đúng người**: đồ tank (Gargoyle, Warmog, Crownguard...) ưu tiên Braum/Swain theo `unitItems`, đồ carry ưu tiên Draven/Kai'Sa.
+- **Giữ máu**: auto-refocus TFT khi mất foreground (không đứng im), lấp đầy sân sớm khi stage ≤ 3, mua cặp/tank trước khi đặt tướng, roll lvl 7 tìm 2★ không chờ 50 vàng.
+- Test: 99/99 pass.

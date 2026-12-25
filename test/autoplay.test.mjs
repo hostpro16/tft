@@ -401,3 +401,20 @@ test("planAutoplay combines items before buying shop pairs", () => {
   assert.equal(actions[0].itemSlotA, 1);
   assert.equal(actions[0].itemSlotB, 2);
 });
+
+test("combine picks the component pair matching the carry guide build (Infinity Edge = B.F. Sword + Sparring Gloves)", () => {
+  const state = planning({ level: 4, gold: 0, stage: 2, roundId: "2-3", items: ["B.F. Sword", "Recurve Bow", "Sparring Gloves"], board: [{ name: "Draven" }], bench: [] });
+  const actions = planAutoplay({ state, advice: trickshotAdvice, kb, memory: { placements: { draven: 12 } } });
+  assert.equal(actions[0].type, "combine");
+  assert.equal(actions[0].itemSlotA, 0);
+  assert.equal(actions[0].itemSlotB, 2);
+  assert.match(actions[0].reason, /theo hướng dẫn comp/);
+});
+
+test("equip sends a tank guide item to the tank (Gargoyle → Braum) instead of the carry", () => {
+  const state = planning({ level: 5, gold: 0, stage: 2, roundId: "2-5", items: ["Gargoyle Stoneplate"], board: [{ name: "Braum" }, { name: "Draven" }], bench: [] });
+  const actions = planAutoplay({ state, advice: trickshotAdvice, kb, memory: { placements: { braum: 10, draven: 12 } } });
+  assert.equal(actions[0].type, "equip");
+  assert.equal(actions[0].targetName, "Braum");
+  assert.equal(actions[0].boardSlot, 10);
+});

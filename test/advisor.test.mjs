@@ -207,3 +207,15 @@ test("analyze records history and merges owned augments into session memory", ()
   assert.equal(session.history.length, 1);
   assert.equal(session.history[0].roundId, "2-1");
 });
+
+test("locks the final comp early at 2-2 so the team can be deployed early", () => {
+  const a = analyze({
+    state: stateOf({ roundId: "2-2", level: 4, gold: 20, hp: 96, board: RENEGADE.map((name) => ({ name, star: 1, items: [] })) }),
+    kb,
+    session: freshSession(),
+    now: 3500,
+  });
+  assert.ok(a.finalComp, "final comp locked from 2-2");
+  assert.match(a.finalComp.name, /Qiyana/);
+  assert.ok(a.finalComp.carry && a.finalComp.carry.name === "Qiyana");
+});
