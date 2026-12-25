@@ -2,6 +2,7 @@
 import { normName } from "./kb.mjs";
 import { benchmarkLevel, goldToLevel } from "./timeline.mjs";
 import { rollLevelFor } from "./advisor.mjs";
+import { loadPlaybook, playbookFor, playbookBenchmarkLevel, playbookRollRule } from "./playbook.mjs";
 
 const wait = (ms, reason) => [{ type: "wait", ms, reason }];
 
@@ -98,7 +99,7 @@ export function usedBoardSlots(memory = {}, board = []) {
   return used;
 }
 
-export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.now() }) {
+export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.now(), playbook }) {
   const screen = state?.screenType || "other";
   if (state?.gameEnded) return [{ type: "stop", reason: "Trận đã kết thúc." }];
   if (screen === "other") {
@@ -149,6 +150,8 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   const roundId = state.roundId || advice.header?.roundId || null;
   const compId = advice.finalComp?.compId || advice.frame?.candidates?.[0]?.compId || null;
   const comp = compId && kb?.getComp ? kb.getComp(compId) : null;
+  const pb = playbook === undefined ? loadPlaybook({ kbPatch: kb?.meta?.patch || null }) : playbook;
+  const pbComp = pb && pb.enabled && compId != null ? playbookFor(pb, compId) : null;
   const levelling = advice.finalComp?.levelling || comp?.levelling || "Standard";
   const wantedNames = advice.finalComp?.units?.map((u) => u.name) || advice.frame?.candidates?.[0]?.units || comp?.units?.map((u) => u.name) || [];
   const targetUnits = new Set(wantedNames.map(normName));
@@ -171,9 +174,16 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
       const compItemId = (idx) => String(kb?.findItem?.(items[idx])?.id || "");
       // Prefer the component pair that builds one of the carry's guide items (comp.unitItems top builds).
       const guideItems = (() => {
+        const out = [];
+        const push = (g) => { if (g && (g.composition || []).length === 2 && !out.some((x) => x.id === g.id)) out.push(g); };
+        if (pbComp?.itemOrder && carryName) {
+          const key = Object.keys(pbComp.itemOrder).find((k) => normName(k) === normName(carryName));
+          for (const n of (key ? pbComp.itemOrder[key] : []) || []) push(kb?.findItem?.(n));
+        }
         const cu = (comp?.units || []).find((u) => normName(u.name) === normName(carryName)) || null;
         const list = (cu && comp?.unitItems?.[cu.id]) || [];
-        return list.slice(0, 4).map((it) => kb?.findItem?.(it.item)).filter((g) => (g?.composition || []).length === 2);
+        for (const it of list.slice(0, 4)) push(kb?.findItem?.(it.item));
+        return out;
       })();
       let a = compIdxs[0];
       let b = compIdxs[1];
@@ -218,7 +228,12 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     // Guide-aware target: the unit whose comp build lists this item (tank items → Braum/Swain), else the carry.
     let guideOwner = null;
     const chosenKb = kb?.findItem?.(chosenItem) || null;
-    if (chosenKb && comp?.unitItems) {
+    if (chosenKb && pbComp?.itemOrder) {
+      for (const [owner, names] of Object.entries(pbComp.itemOrder)) {
+        if ((names || []).some((n) => { const g = kb.findItem(n); return g && (g.id === chosenKb.id || normName(g.name) === normName(chosenKb.name)); })) { guideOwner = owner; break; }
+      }
+    }
+    if (!guideOwner && chosenKb && comp?.unitItems) {
       for (const u of comp.units || []) {
         const top = comp.unitItems[u.id] || [];
         if (top.slice(0, 3).some((it) => { const g = kb.findItem(it.item); return g && (g.id === chosenKb.id || normName(g.name) === normName(chosenKb.name)); })) { guideOwner = u.name; break; }
@@ -382,7 +397,8 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   }
 
   // 5) Level up to benchmark (Fast 8 / lvl 7 / Standard... per comp levelling) — fast tempo: no waiting for 50 gold.
-  const targetLevel = roundId ? benchmarkLevel(roundId, levelling) : null;
+  const pbLevel = roundId && pbComp ? playbookBenchmarkLevel(pb, compId, roundId) : null;
+  const targetLevel = pbLevel ?? (roundId ? benchmarkLevel(roundId, levelling) : null);
   if (level != null && targetLevel && level < targetLevel) {
     const need = goldToLevel(level, targetLevel, kb.tables);
     if (Number.isFinite(need) && gold >= Math.max(4, need)) {
@@ -395,9 +411,15 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
 
   // 6) Reroll for 2-star units (user rule: "xoay bài để có tướng 2 sao mà tank khỏe đỡ sút máu linh thú"),
   //    but NEVER wait to reach 50 gold — roll as soon as there is spare gold after buys/items/place/XP.
-  const rollFloor = lowHp ? 10 : stage >= 3 ? 16 : 20;
-  if (stage >= 2 && gold >= rollFloor) {
-    return [{ type: "reroll", reason: `Xoay bài tìm tướng 2 sao (${gold} vàng, lv ${level ?? "?"}, ${roundId || "?"}) — tank khỏe, đỡ mất máu linh thú.` }];
+  const pbRoll = pbComp ? playbookRollRule(pb, compId) : null;
+  const rk = (rid) => { const m = String(rid || "").match(/^(\d+)-(\d+)$/); return m ? Number(m[1]) * 10 + Number(m[2]) : null; };
+  const curRk = rk(roundId);
+  const rollOk = pbRoll
+    ? curRk != null && rk(pbRoll.fromRound) != null && curRk >= rk(pbRoll.fromRound) && (level == null || level >= pbRoll.level)
+    : stage >= 2;
+  const rollFloor = pbRoll ? pbRoll.floorGold : lowHp ? 10 : stage >= 3 ? 16 : 20;
+  if (rollOk && gold >= rollFloor) {
+    return [{ type: "reroll", reason: `Xoay bài tìm tướng 2 sao (${gold} vàng, lv ${level ?? "?"}, ${roundId || "?"})${pbRoll ? " theo playbook" : ""} — tank khỏe, đỡ mất máu linh thú.` }];
   }
 
   // 7) Scout the lobby once in a while when there is enough planning time.

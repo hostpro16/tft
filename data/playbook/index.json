@@ -1,0 +1,58 @@
+{
+  "updatedAt": "2026-12-25T20:06:03.065Z",
+  "patch": "19.2b",
+  "comps": {
+    "431022": {
+      "name": "Trickshot · Draven · Kai'Sa",
+      "levelRounds": {
+        "4": "2-1",
+        "5": "3-1",
+        "6": "3-2",
+        "7": "4-1",
+        "8": "5-1"
+      },
+      "roll": {
+        "level": 7,
+        "fromRound": "4-1",
+        "floorGold": 10,
+        "note": "roll lvl 7 tìm 2★ khi máu thấp (28 HP ở 4-1), KHÔNG chờ 50 vàng"
+      },
+      "itemOrder": {
+        "Draven": [
+          "Infinity Edge",
+          "Spear of Shojin",
+          "Striker's Flail"
+        ],
+        "Kai'Sa": [
+          "Guinsoo's Rageblade",
+          "IllBeats Emblem",
+          "Kraken's Fury"
+        ],
+        "Braum": [
+          "Crownguard",
+          "Gargoyle Stoneplate",
+          "Spirit Visage"
+        ],
+        "Swain": [
+          "Gargoyle Stoneplate",
+          "Protector's Vow",
+          "Warmog's Armor"
+        ]
+      },
+      "components": [
+        "Recurve Bow",
+        "Needlessly Large Rod",
+        "B.F. Sword",
+        "Tear of the Goddess"
+      ],
+      "augments": [],
+      "placement": "tank hàng trên giữa (Braum/Swain/Illaoi/Olaf), carry tầm xa góc sau (Draven/Kai'Sa/Vayne)",
+      "evidence": [
+        {
+          "source": "Ván #3 quan sát anh ViAn chơi tay (hạng 8, 5-1)",
+          "note": "comp guide anh gửi; roll lvl 7 lên 2★ giữ máu"
+        }
+      ]
+    }
+  }
+}

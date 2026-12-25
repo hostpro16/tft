@@ -2,6 +2,7 @@
 // Flow (docs/FLOW.md): TIMELINE -> TEMPO -> FRAME -> AUGMENT -> LOBBY -> FINAL COMP.
 import { normName } from "./kb.mjs";
 import { roundInfo, normalizeRoundId, benchmarkLevel, goldToLevel, decisionMoments } from "./timeline.mjs";
+import { loadPlaybook, playbookFor } from "./playbook.mjs";
 import { log } from "./logger.mjs";
 
 const TIER_VAL = { S: 5, A: 4, B: 3, C: 2, D: 1 };
@@ -307,12 +308,13 @@ function isTraitAugment(a) {
   return (a.associatedTraits && a.associatedTraits.length > 0) || /trait|emblem/.test(tags) || /emblem|trait/.test(String(a.desc || "").slice(0, 120).toLowerCase());
 }
 
-export function scoreAugments(state, kb, candidates, info) {
+export function scoreAugments(state, kb, candidates, info, playbook = null) {
   const offered = state.augmentsOffered || [];
   if (!offered.length) return null;
   const roundId = info?.roundId || state.roundId;
   const top = candidates.slice(0, 3);
   const totalW = top.reduce((a, c) => a + Math.max(0.05, c.score), 0) || 1;
+  const pbComp = playbook && playbook.enabled ? playbookFor(playbook, top[0]?.compId ?? top[0]?.comp?.id) : null;
 
   const picks = offered.map((o) => {
     const a = kb.findAugment(o.name);
@@ -392,7 +394,13 @@ export function scoreAugments(state, kb, candidates, info) {
       }
     }
 
-    const score = 0.42 * tierScore + 0.33 * compFit + 0.15 * synergy + phaseAdj;
+    let pbAdj = 0;
+    let pbNote = "";
+    if (pbComp && Array.isArray(pbComp.augments)) {
+      const hit = pbComp.augments.some((n) => normName(n) === normName(a.name) || normName(n) === normName(a.nameVi));
+      if (hit) { pbAdj = 0.08; pbNote = "playbook comp ưa chọn"; }
+    }
+    const score = 0.42 * tierScore + 0.33 * compFit + 0.15 * synergy + phaseAdj + pbAdj;
 
     const why = [];
     if (tier) why.push(`tier toàn cục ${tier}`);
@@ -401,6 +409,7 @@ export function scoreAugments(state, kb, candidates, info) {
     else if (compFit >= 0.5) why.push("khớp tốt với comp đang nhắm");
     if (synHits.length) why.push(`hợp trait/tướng: ${[...new Set(synHits)].slice(0, 3).join(", ")}`);
     if (phaseNote) why.push(phaseNote);
+    if (pbNote) why.push(pbNote);
     if (rarity) why.push(`độ hiếm ${rarity}`);
 
     return {
@@ -654,7 +663,7 @@ export function analyze({ state: rawState, kb, session = {}, now = Date.now() })
   log.ok("advisor", "buildFinalComp()/commit", finalComp ? `CHỐT ${finalComp.name} (carry ${finalComp.carry?.name || "?"}, roll lv ${finalComp.rollLevel})` : `chưa chốt (stage ${stage}-${round})`, { pivotNote });
 
   // --- augment advice
-  const augment = scoreAugments(mergedState, kb, scored, info);
+  const augment = scoreAugments(mergedState, kb, scored, info, loadPlaybook({ kbPatch: kb?.meta?.patch || null }));
   if (augment) log.ok("advisor", "scoreAugments()", augment.picks.map((p) => `${p.verdict}:${p.name}=${p.score}`).join(" | "), { critical: augment.critical, roundId: augment.roundId });
 
   // --- lobby section
