@@ -159,3 +159,15 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - Học chơi ghi vào `data/history/<id>/learn/` (inputs.jsonl, snapshots.jsonl, shots/, summary.json); xem `docs/AUTOPLAY.md` §2 chế độ, `docs/DEBUG.md` §3c khi anh nhắn "đang học".
 - Sau trận học: `node scripts/history.mjs result <id> <hạng>` rồi `node scripts/analyze-learn.mjs <id>`; cập nhật `data/playbook/index.json` + `PLAYBOOK.md` từ ván top cao để Tự chơi dùng.
 - Test: 123/123 pass; spec `docs/superpowers/specs/2026-12-25-learn-mode-design.md`, plan `docs/superpowers/plans/2026-12-25-learn-mode.md`.
+
+## Chốt phiên 2026-12-25 22:00 (sẵn sàng compact)
+
+- **App đang chạy bản mới nhất:** Electron main pid **20328** (F4/F5–F10 → OK, KB TFTSet19 · patch 19.2b). Nếu sửa code phải restart đúng cách (kill main pid chứa `C:\Dev\tft` không có `--type=`, rồi `Start-Process electron.exe 'C:\Dev\tft'`).
+- **Ván #4 đã setup sẵn:** session `g1798232434105`, marker `data/next-match.json` đang chờ; anh vào trận, tới màn planning (shop + vàng + vòng 1-2) rồi bấm **▶ Tự chơi / F10** (hoặc **🎓 Học chơi / F4** nếu muốn ghi trận chơi tay).
+- **Ván #3 finished:** hạng 8 (5-1), 8 bài học trong `data/history/LESSONS.md`. Ván kế tiếp = Ván #4.
+- **2 chế độ:** ▶ Tự chơi (F10) và 🎓 Học chơi (F4) — overlay chỉ 2 nút chính; phụ chỉ qua hotkey (F5 sync, F8 analyze, F9 scout, F6 newGame, F7 toggle).
+- **Khi anh nhắn "đang học":** lọc `data/logs/app.log` tag `learn()` + checklist `docs/DEBUG.md` §3c.
+- **Sau trận học:** `node scripts/history.mjs result <sessionId> <hạng>` → `node scripts/analyze-learn.mjs <sessionId>` → đọc `data/history/<id>/learn/analysis.md` → ghi bài học + cập nhật `data/playbook/index.json` + `PLAYBOOK.md` (chỉ ván top 4+, ưu tiên top 1–2).
+- **Playbook seed:** comp `431022` Trickshot · Draven · Kai'Sa (lên cấp 4@2-1/5@3-1/6@3-2/7@4-1/8@5-1; roll lvl 7 từ 4-1 sàn 10 vàng; đồ Draven/Kai'Sa/Braum/Swain; tank trên giữa – carry góc sau).
+- **Test:** 123/123 pass, `npm run check` OK. Git: `origin/main` (commit mới nhất sau khi push).
+- **TODO còn lại:** auto-sell tướng rác khi bench 9/9; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build carry; bỏ qua vision khi combat để tiết kiệm; ghi bánh xe cuộn cho Học chơi (v2).

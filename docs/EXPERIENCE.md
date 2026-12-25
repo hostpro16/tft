@@ -168,3 +168,11 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - Overlay 2 nút chính (▶ Tự chơi / 🎓 Học chơi), F4 bật/tắt Học, log `learn()` để debug realtime khi anh nhắn "đang học".
 - Sau 1 ván Học: `node scripts/history.mjs result <sessionId> <hạng>` → `node scripts/analyze-learn.mjs <sessionId>` → em đọc `learn/analysis.md`, ghi bài học + cập nhật `data/playbook/index.json`/`PLAYBOOK.md`.
 - Việc tiếp theo: chạy thử 1 ván Học thật (anh chơi tay, bấm 🎓 Học chơi rồi nhắn em), kiểm tra inputs/shots/snapshots/analysis, rồi 1 ván Tự chơi xác nhận playbook (logging `playbook()`).
+
+## Chốt phiên 2026-12-25 22:00 (sẵn sàng compact)
+
+- App Electron bản mới nhất đang chạy: **pid 20328**, F4/F5–F10 OK, KB 19.2b.
+- **Ván #4 đã setup:** session `g1798232434105`, marker `data/next-match.json` chờ sẵn — anh vào trận tới màn planning rồi bấm **▶ Tự chơi / F10** hoặc **🎓 Học chơi / F4**.
+- Ván #3 finished hạng 8 (5-1), 8 bài học; spec `docs/superpowers/specs/2026-12-25-learn-mode-design.md`, plan `docs/superpowers/plans/2026-12-25-learn-mode.md`.
+- Luồng học: `history.mjs result` → `analyze-learn.mjs` → `learn/analysis.md` → lessons + `data/playbook/`.
+- Test 123/123 pass, `npm run check` OK; chi tiết handoff trong `AGENTS.md` mục "Chốt phiên 2026-12-25 22:00".
