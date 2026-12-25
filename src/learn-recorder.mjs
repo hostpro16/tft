@@ -87,3 +87,142 @@ export class InputTracker {
     return out;
   }
 }
+
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+/** Classify a normalized 0-1000 point into the game area it lands on (layout from game-layout.mjs). */
+export function classifyZone(nx, ny, layout = {}) {
+  const x = Number(nx), y = Number(ny);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return "arena";
+  const near = (p, r) => p && dist(x, y, p.x, p.y) <= r;
+  const nearest = (list, r) => {
+    if (!Array.isArray(list)) return -1;
+    let best = -1, bestD = r;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!p) continue;
+      const d = dist(x, y, p.x, p.y);
+      if (d <= bestD) { bestD = d; best = i; }
+    }
+    return best;
+  };
+  if (near(layout.buyXp, 40)) return "buyXp";
+  if (near(layout.reroll, 40)) return "reroll";
+  let i = nearest(layout.augmentCards, 70);
+  if (i >= 0) return "augment:" + i;
+  i = nearest(layout.shopSlots, 45);
+  if (i >= 0) return "shop:" + i;
+  i = nearest(layout.itemSlots, 42);
+  if (i >= 0) return "item:" + i;
+  i = nearest(layout.benchSlots, 42);
+  if (i >= 0) return "bench:" + i;
+  i = nearest(layout.boardSlots, 55);
+  if (i >= 0) return "board:" + i;
+  if (layout.opponents && Math.abs(x - layout.opponents.x) <= 45) return "opponent";
+  return "arena";
+}
+
+const unitStars = (u) => {
+  const s = Number(u?.star);
+  if (Number.isFinite(s) && s >= 1) return s;
+  return 1;
+};
+const bump = (obj, key) => { if (key) obj[key] = (obj[key] || 0) + 1; };
+
+/** Build the big-picture summary (rounds + tempo/form/HP/input metrics) from raw learn data. */
+export function buildLearnSummary({ sessionId = null, matchNumber = null, startedAt = null, endedAt = null, inputs = [], snapshots = [], shots = 0, result = null, layout = null } = {}) {
+  const snaps = (snapshots || []).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
+  const rounds = [];
+  const byRound = new Map();
+  for (const s of snaps) {
+    const rid = s.roundId || "(unknown)";
+    let r = byRound.get(rid);
+    if (!r) {
+      r = {
+        roundId: rid, firstTs: s.t ?? null, lastTs: s.t ?? null,
+        stage: s.stage ?? null,
+        hpStart: s.hp ?? null, hpEnd: s.hp ?? null,
+        goldStart: s.gold ?? null, goldEnd: s.gold ?? null,
+        levelStart: s.level ?? null, levelEnd: s.level ?? null,
+        boardMax: 0, twoStarMax: 0, threeStarMax: 0,
+        compName: null, carryName: null,
+        snapshots: 0,
+      };
+      byRound.set(rid, r);
+      rounds.push(r);
+    }
+    r.lastTs = s.t ?? r.lastTs;
+    r.snapshots += 1;
+    if (s.hp != null) r.hpEnd = s.hp;
+    if (s.gold != null) r.goldEnd = s.gold;
+    if (s.level != null) r.levelEnd = s.level;
+    const board = Array.isArray(s.board) ? s.board : [];
+    r.boardMax = Math.max(r.boardMax, board.length);
+    r.twoStarMax = Math.max(r.twoStarMax, board.filter((u) => unitStars(u) >= 2).length);
+    r.threeStarMax = Math.max(r.threeStarMax, board.filter((u) => unitStars(u) >= 3).length);
+    if (s.advice?.compName) r.compName = s.advice.compName;
+    if (s.advice?.carryName) r.carryName = s.advice.carryName;
+  }
+
+  const metrics = {
+    clicks: 0, drags: 0, keys: 0, wheel: 0,
+    inputByZone: {}, keyPresses: {},
+    xpClicks: 0, rerollClicks: 0, goldSpentXpEst: 0, goldSpentRerollEst: 0,
+    places: 0, combines: 0, equips: 0,
+    levelUps: [], firstTwoStarRound: null, firstThreeStarRound: null, compLockRound: null,
+    hpDrops: [],
+    shots: Number(shots) || 0, snapshots: snaps.length, visionCostUsd: 0,
+  };
+  for (const ev of inputs || []) {
+    if (!ev) continue;
+    if (ev.type === "key") { metrics.keys += 1; bump(metrics.keyPresses, ev.key); continue; }
+    if (ev.type === "wheel") { metrics.wheel += 1; continue; }
+    if (ev.type === "click") {
+      metrics.clicks += 1;
+      const z = classifyZone(ev.nx, ev.ny, layout || {});
+      bump(metrics.inputByZone, z);
+      if (z === "buyXp") { metrics.xpClicks += 1; metrics.goldSpentXpEst += 4; }
+      if (z === "reroll") { metrics.rerollClicks += 1; metrics.goldSpentRerollEst += 2; }
+      continue;
+    }
+    if (ev.type === "drag") {
+      metrics.drags += 1;
+      const zf = classifyZone(ev.from?.nx, ev.from?.ny, layout || {});
+      const zt = classifyZone(ev.to?.nx, ev.to?.ny, layout || {});
+      bump(metrics.inputByZone, zf);
+      if (zf.startsWith("bench:") && zt.startsWith("board:")) metrics.places += 1;
+      if (zf.startsWith("item:") && zt.startsWith("item:")) { metrics.combines += 1; }
+      if (zf.startsWith("item:") && (zt.startsWith("board:") || zt.startsWith("bench:"))) metrics.equips += 1;
+    }
+  }
+
+  let prevLevel = null;
+  let prevHp = null;
+  let prevSnapT = null;
+  for (const s of snaps) {
+    if (s.level != null) {
+      if (prevLevel != null && s.level > prevLevel) metrics.levelUps.push({ level: s.level, round: s.roundId || null, ts: s.t ?? null });
+      prevLevel = s.level;
+    }
+    if (s.hp != null) {
+      if (prevHp != null && s.hp < prevHp) metrics.hpDrops.push({ round: s.roundId || null, from: prevHp, to: s.hp });
+      prevHp = s.hp;
+    }
+    const board = Array.isArray(s.board) ? s.board : [];
+    if (!metrics.firstTwoStarRound && board.some((u) => unitStars(u) >= 2)) metrics.firstTwoStarRound = s.roundId || null;
+    if (!metrics.firstThreeStarRound && board.some((u) => unitStars(u) >= 3)) metrics.firstThreeStarRound = s.roundId || null;
+    if (!metrics.compLockRound && s.advice?.compName) metrics.compLockRound = s.roundId || null;
+    if (s.costUsd != null) metrics.visionCostUsd += Number(s.costUsd) || 0;
+    prevSnapT = s.t ?? prevSnapT;
+  }
+  metrics.visionCostUsd = Math.round(metrics.visionCostUsd * 1e6) / 1e6;
+
+  return {
+    sessionId, matchNumber, startedAt, endedAt,
+    durationMs: startedAt != null && endedAt != null ? Math.max(0, endedAt - startedAt) : null,
+    placement: result?.placement ?? null,
+    lp: result?.lp ?? null,
+    wheel: "not-recorded-v1",
+    rounds, metrics,
+  };
+}

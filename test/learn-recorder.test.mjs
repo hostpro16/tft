@@ -74,3 +74,72 @@ test("InputTracker emits key only on up->down transition with modifier flags", (
   assert.deepEqual(tr.sample(frame({ t: 1020, keysDown: [0x44, 0x10] })), []);
   assert.deepEqual(tr.sample(frame({ t: 1050, keysDown: [0x10] })), []);
 });
+
+import { classifyZone, buildLearnSummary } from "../src/learn-recorder.mjs";
+import { DEFAULT_LAYOUT } from "../src/game-layout.mjs";
+
+test("classifyZone maps normalized points to game areas using the layout", () => {
+  const L = DEFAULT_LAYOUT;
+  assert.equal(classifyZone(L.shopSlots[2].x, L.shopSlots[2].y, L), "shop:2");
+  assert.equal(classifyZone(L.shopSlots[0].x, L.shopSlots[0].y, L), "shop:0");
+  assert.equal(classifyZone(L.buyXp.x, L.buyXp.y, L), "buyXp");
+  assert.equal(classifyZone(L.reroll.x, L.reroll.y, L), "reroll");
+  assert.equal(classifyZone(L.augmentCards[1].x, L.augmentCards[1].y, L), "augment:1");
+  assert.equal(classifyZone(L.boardSlots[10].x, L.boardSlots[10].y, L), "board:10");
+  assert.equal(classifyZone(L.benchSlots[0].x, L.benchSlots[0].y, L), "bench:0");
+  assert.equal(classifyZone(L.itemSlots[1].x, L.itemSlots[1].y, L), "item:1");
+  assert.equal(classifyZone(500, 250, L), "arena");
+  assert.equal(classifyZone(L.opponents.x, 300, L), "opponent");
+});
+
+test("buildLearnSummary aggregates rounds, tempo, form timing, hp drops and input zones", () => {
+  const snap = (over) => ({ t: 1000, roundId: "2-1", stage: 2, screenType: "planning", level: 3, gold: 10, hp: 100, board: [], bench: [], items: [], augmentsOffered: [], augmentsOwned: [], traits: [], ...over });
+  const snapshots = [
+    snap({ t: 1000, board: [{ name: "Kennen", star: 1 }], advice: { compName: "Renegade · Qiyana", carryName: "Qiyana" } }),
+    snap({ t: 30000, screenType: "combat", level: 4, gold: 6, board: [{ name: "Kennen", star: 2 }], advice: { compName: "Renegade · Qiyana", carryName: "Qiyana" } }),
+    snap({ t: 60000, roundId: "2-2", hp: 92, gold: 12, level: 4, board: [{ name: "Kennen", star: 2 }, { name: "Yasuo", star: 3 }], advice: { compName: "Renegade · Qiyana", carryName: "Qiyana" } }),
+  ];
+  const win = { x: 0, y: 0, width: 1000, height: 1000 };
+  const p = (nx, ny) => ({ x: nx, y: ny, nx, ny });
+  const inputs = [
+    { t: 5000, type: "click", button: "left", ...p(202, 840), win },
+    { t: 6000, type: "click", button: "left", ...p(202, 907), win },
+    { t: 7000, type: "click", button: "left", ...p(202, 907), win },
+    { t: 8000, type: "drag", button: "left", from: p(224, 690), to: p(500, 315), win },
+    { t: 9000, type: "drag", button: "left", from: p(15, 271), to: p(15, 320), win },
+    { t: 9500, type: "drag", button: "left", from: p(15, 271), to: p(428, 555), win },
+    { t: 10000, type: "key", key: "D", vk: 0x44, mods: { shift: false, ctrl: false, alt: false }, win },
+  ];
+  const s = buildLearnSummary({ sessionId: "s1", matchNumber: 4, startedAt: 0, endedAt: 120000, inputs, snapshots, shots: 3, result: { placement: 2, lp: 21 }, layout: DEFAULT_LAYOUT });
+  assert.equal(s.placement, 2);
+  assert.equal(s.rounds.length, 2);
+  assert.equal(s.rounds[0].roundId, "2-1");
+  assert.equal(s.rounds[0].goldStart, 10);
+  assert.equal(s.rounds[0].goldEnd, 6);
+  assert.equal(s.rounds[0].levelStart, 3);
+  assert.equal(s.rounds[0].levelEnd, 4);
+  assert.equal(s.rounds[0].twoStarMax, 1);
+  assert.equal(s.rounds[0].hpEnd, 100);
+  assert.equal(s.rounds[1].roundId, "2-2");
+  assert.equal(s.rounds[1].hpStart, 92);
+  assert.equal(s.rounds[1].threeStarMax, 1);
+  assert.equal(s.rounds[1].compName, "Renegade · Qiyana");
+  assert.equal(s.metrics.xpClicks, 1);
+  assert.equal(s.metrics.rerollClicks, 2);
+  assert.equal(s.metrics.goldSpentXpEst, 4);
+  assert.equal(s.metrics.goldSpentRerollEst, 4);
+  assert.deepEqual(s.metrics.levelUps, [{ level: 4, round: "2-1", ts: 30000 }]);
+  assert.equal(s.metrics.firstTwoStarRound, "2-1");
+  assert.equal(s.metrics.firstThreeStarRound, "2-2");
+  assert.equal(s.metrics.compLockRound, "2-1");
+  assert.deepEqual(s.metrics.hpDrops, [{ round: "2-2", from: 100, to: 92 }]);
+  assert.equal(s.metrics.inputByZone.buyXp, 1);
+  assert.equal(s.metrics.inputByZone.reroll, 2);
+  assert.equal(s.metrics.inputByZone["bench:0"], 1);
+  assert.equal(s.metrics.keyPresses.D, 1);
+  assert.equal(s.metrics.combines, 1);
+  assert.equal(s.metrics.equips, 1);
+  assert.equal(s.metrics.places, 1);
+  assert.equal(s.metrics.shots, 3);
+  assert.equal(s.metrics.snapshots, 3);
+});
