@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { HISTORY_DIR, listMatches, readLessons, recordLesson, writeIndex, writeLessonsMd, matchDir } from "../src/history.mjs";
+import { writeLearnResult } from "../src/learn-store.mjs";
 
 const args = process.argv.slice(2);
 const cmd = args[0] || "list";
@@ -50,6 +51,14 @@ async function main() {
     console.log(`Đã ghi bài học${entry.matchNumber ? ` cho Ván #${entry.matchNumber}` : ""}: ${entry.text}`);
     return;
   }
+  if (cmd === "result") {
+    const sessionId = args[1];
+    const placement = Number(args[2]);
+    if (!sessionId || !Number.isFinite(placement)) { console.error("Usage: history.mjs result <sessionId> <placement> [--lp N]"); process.exit(1); }
+    const p = await writeLearnResult(sessionId, { placement, lp: flag("--lp") != null ? Number(flag("--lp")) : null });
+    console.log("Đã ghi kết quả học:", p);
+    return;
+  }
   if (cmd === "show") {
     const which = args[1] || "latest";
     const matches = listMatches();
@@ -65,6 +74,6 @@ async function main() {
     return;
   }
   await writeLessonsMd();
-  console.log("Lệnh: list | lessons | note \"...\" | show [latest|<id>]");
+  console.log("Lệnh: list | lessons | note \"...\" | result <sessionId> <placement> [--lp N] | show [latest|<id>]");
 }
 main().catch((e) => { console.error(e?.message || e); process.exit(1); });
