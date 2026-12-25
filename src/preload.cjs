@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld("tft", {
   cancel: () => ipcRenderer.invoke("tft:cancel"),
   autoplayStart: () => ipcRenderer.invoke("tft:autoplayStart"),
   autoplayStop: () => ipcRenderer.invoke("tft:autoplayStop"),
+  learnStart: () => ipcRenderer.invoke("tft:learnStart"),
+  learnStop: () => ipcRenderer.invoke("tft:learnStop"),
   setCompact: (compact) => ipcRenderer.invoke("tft:setCompact", compact),
   cancelScout: () => ipcRenderer.invoke("tft:cancelScout"),
   hide: () => ipcRenderer.invoke("tft:hide"),

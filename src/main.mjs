@@ -20,6 +20,8 @@ import { runMediaGc } from "./media-gc.mjs";
 import { startMatch, recordEvent, finalizeMatch, nextMatchNumber, listMatches, countLessons, pruneHistory, maxRoundId, HISTORY_DIR } from "./history.mjs";
 import { consumePreparedMatch, readPreparedMatch } from "./match-setup.mjs";
 import { runAutoplayLoop } from "./autoplay-runner.mjs";
+import { InputTracker, buildLearnSummary } from "./learn-recorder.mjs";
+import { ensureLearnDir, createLearnWriter, pruneLearnShots } from "./learn-store.mjs";
 import { detectItemSlotsFromBitmap, mergeItemsWithSlots, itemsFromSlotMap } from "./item-detect.mjs";
 import * as input from "./input-win.mjs";
 import { inputAllowed, scaleGrid, validateClick, validateDrag, validateKey, gameTitleOk } from "./action-safety.mjs";
@@ -37,6 +39,18 @@ let lastSyncReport = null;
 let lastRoute = null; // last AI provider/model that answered (shown on overlay)
 let autoplayActive = false;
 let lastAutoFocusAt = 0;
+let learnActive = false;
+let learn = null;
+const LEARN_SHOT_MS = Math.max(2000, Number(process.env.TFT_LEARN_SHOT_MS) || 6000);
+const LEARN_SNAP_MS = Math.max(2000, Number(process.env.TFT_LEARN_SNAP_MS) || 5000);
+const LEARN_COMBAT_SNAP_MS = Math.max(3000, Number(process.env.TFT_LEARN_COMBAT_SNAP_MS) || 8000);
+const LEARN_MAX_SHOTS = Math.max(10, Number(process.env.TFT_LEARN_MAX_SHOTS) || 300);
+const LEARN_VISION = process.env.TFT_LEARN_VISION !== "0";
+const LEARN_TRACKED_VKS = [
+  ...Array.from({ length: 10 }, (_, i) => 0x30 + i),
+  ...Array.from({ length: 26 }, (_, i) => 0x41 + i),
+  0x20, 0x0d, 0x09, 0x1b, 0x25, 0x26, 0x27, 0x28, 0x10, 0x11, 0x12,
+];
 let autoplayLoopPromise = null;
 let lastScoutAvatar = null;
 const runGuard = createRunGuard();
@@ -78,6 +92,7 @@ function applyPreparedMatchIfAny() {
   const p = consumePreparedMatch();
   if (!p) return false;
   if (autoplayActive) stopAutoplay("setup ván mới");
+  if (learnActive) stopLearn("setup ván mới");
   runGuard.cancel("setup-new-game");
   scoutWatchCancel = true;
   finishMatch("setup ván mới");
@@ -313,7 +328,7 @@ async function withOverlayHidden(fn, delayMs = 120) {
 // Capture TFT window directly (works when the game is behind another window).
 // Window sources never include our overlay, so we skip hiding it. Only the screen
 // fallback hides the overlay briefly (content protection is also on for win32).
-async function captureToFile(tag, { signal } = {}) {
+async function captureToFile(tag, { signal, outDir } = {}) {
   if (signal?.aborted) throw cancelError();
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) || screen.getPrimaryDisplay();
   const sf = display.scaleFactor || 1;
@@ -340,13 +355,15 @@ async function captureToFile(tag, { signal } = {}) {
   const targetW = Math.min(1280, origSize.width || 1280);
   const resized = targetW < origSize.width ? img.resize({ width: targetW, quality: "good" }) : img;
   const jpg = resized.toJPEG(82);
-  const dir = path.join(SESSIONS_DIR, session.id);
+  const dir = outDir || path.join(SESSIONS_DIR, session.id);
   await fs.mkdir(dir, { recursive: true });
   if (signal?.aborted) throw cancelError();
   const file = path.join(dir, `${tag}-${Date.now()}.jpg`);
   await fs.writeFile(file, jpg);
-  await pruneShots(dir, 10);
-  mediaGc("capture").catch(() => {});
+  if (!outDir) {
+    await pruneShots(dir, 10);
+    mediaGc("capture").catch(() => {});
+  }
   log.ok(tag === "scout" ? "capture" : "capture", "captureToFile()", `đã lưu ảnh ${Math.round(jpg.length / 1024)}KB (${resized.getSize().width}x${resized.getSize().height}) từ ${grabbedFrom === "tft-window" ? `cửa sổ game "${src.name}"` : "màn hình"}`, {
     file, source: src.id, sourceName: src.name, grabbedFrom, orig: `${origSize.width}x${origSize.height}`, displayId: display.id, scale: sf, hiddenOverlay: grabbedFrom === "screen",
   });
@@ -630,6 +647,7 @@ function guardInput() {
 }
 
 async function autoAct(action, { signal, step, shot, state, advice } = {}) {
+  if (learnActive) throw new Error("Đang ở chế độ Học chơi — không gửi input vào game");
   if (!autoplayActive || signal?.aborted) throw cancelError();
   const guard = DRY ? { fg: { title: "(dry-run)" }, metrics: input.screenMetrics() } : guardInput();
   const { fg, metrics } = guard;
@@ -789,15 +807,8 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
   throw new Error(`Hành động auto chưa hỗ trợ: ${action.type}`);
 }
 
-async function autoAnalyze(shot, { signal, step }) {
-  const k = await ensureKb();
-  if (signal?.aborted) throw cancelError();
-  const res = await parseScreen({ imagePath: shot, kb: k, opencodeSessionId: session.opencodeSessionId, signal });
-  noteProvider(res, "auto");
-  if (signal?.aborted || res.cancelled || res.error === "cancelled") throw cancelError();
-  if (res.sessionId) session.opencodeSessionId = res.sessionId;
-  if (res.error || !res.state) throw new Error("Đọc ảnh lỗi: " + (res.error || "không có JSON"));
-  const state = normalizeState(res.state);
+/** Pixel item-column detection + crop name reading (shared by auto-play analyze and learn snapshots). */
+async function applyItemDetection(shot, state, signal) {
   // Vision often returns items: [] even when the left item column is full → count bright item icons from pixels,
   // then read the item names from a zoomed crop of the item column (deepseek reads the crop reliably).
   try {
@@ -847,6 +858,18 @@ async function autoAnalyze(shot, { signal, step }) {
   } catch (e) {
     log.warn("itemDetect()", "không đọc được pixel ảnh: " + (e?.message || e));
   }
+}
+
+async function autoAnalyze(shot, { signal, step }) {
+  const k = await ensureKb();
+  if (signal?.aborted) throw cancelError();
+  const res = await parseScreen({ imagePath: shot, kb: k, opencodeSessionId: session.opencodeSessionId, signal });
+  noteProvider(res, "auto");
+  if (signal?.aborted || res.cancelled || res.error === "cancelled") throw cancelError();
+  if (res.sessionId) session.opencodeSessionId = res.sessionId;
+  if (res.error || !res.state) throw new Error("Đọc ảnh lỗi: " + (res.error || "không có JSON"));
+  const state = normalizeState(res.state);
+  await applyItemDetection(shot, state, signal);
   lastState = state;
   ensureMatchRecord();
   trackState(state, "auto");
@@ -868,6 +891,7 @@ async function autoLocate(_shot, names) {
 
 function startAutoplay() {
   if (autoplayActive) return { ok: true, already: true };
+  if (learnActive) stopLearn("chuyển sang Tự chơi");
   if (busy || syncing) return { ok: false, error: "Đang phân tích/nạp tri thức — đợi xong hoặc bấm Dừng trước nha anh." };
   if (!kb) return { ok: false, error: "Chưa có kho tri thức — bấm Nạp tri thức (F5) trước đã." };
   if (!input.available()) return { ok: false, error: "Auto-play chỉ hỗ trợ Windows." };
@@ -979,6 +1003,7 @@ async function newGame() {
   if (busy) return { ok: false };
   if (applyPreparedMatchIfAny()) return { ok: true, prepared: true };
   if (autoplayActive) stopAutoplay("trận mới");
+  if (learnActive) stopLearn("trận mới");
   runGuard.cancel("new-game");
   scoutWatchCancel = true;
   finishMatch("trận mới");
@@ -992,6 +1017,217 @@ async function newGame() {
   await saveSession(session).catch(() => {});
   send({ type: "new-game", kbInfo: kbInfo(), matchNumber: null });
   return { ok: true };
+}
+
+function learnStatus() {
+  return learn
+    ? { active: learnActive, sessionId: learn.sessionId, matchNumber: learn.matchNumber, startedAt: learn.startedAt, inputs: learn.inputs, shots: learn.shots, snapshots: learn.snapshots }
+    : { active: false };
+}
+function sendLearnState() {
+  send({ type: "learn", ...learnStatus() });
+}
+function learnStep(text) {
+  if (learn) send({ type: "learn-step", text });
+}
+function learnShotsDir() {
+  return learn ? path.join(learn.writer.dir, "shots") : null;
+}
+
+function learnPollInputs() {
+  if (!learnActive || !learn) return;
+  const now = Date.now();
+  let fg = { title: "" };
+  try { fg = input.foreground(); } catch {}
+  const ok = gameTitleOk(fg && fg.title);
+  let win = null;
+  if (ok) { try { win = input.gameBounds(TFT_WINDOW_RE); } catch {} }
+  let x = 0;
+  let y = 0;
+  let buttons = {};
+  let keysDown = [];
+  if (ok && win) {
+    try { const p = input.cursorPos(); x = p.x; y = p.y; } catch {}
+    try { buttons = input.mouseState() || {}; } catch {}
+    try { keysDown = LEARN_TRACKED_VKS.filter((vk) => input.keyDown(vk)); } catch {}
+  }
+  let events = [];
+  try {
+    events = learn.tracker.sample({ t: now, x, y, buttons, keysDown, win, foreground: !!(ok && win) });
+  } catch (e) { return; }
+  if (!events.length) return;
+  learn.lastInputAt = now;
+  for (const ev of events) {
+    if (ev.type === "key" && (ev.vk === 0x10 || ev.vk === 0x11 || ev.vk === 0x12)) continue;
+    const e2 = { ...ev, ts: new Date(now).toISOString(), roundId: learn.lastRoundId, screenType: learn.lastScreenType };
+    learn.writer.appendInput(e2);
+    learn.inputsList.push(e2);
+    learn.inputs += 1;
+    learn.counts[ev.type] = (learn.counts[ev.type] || 0) + 1;
+  }
+}
+
+async function learnMaybeShot(trigger) {
+  if (!learnActive || !learn || learn.shotBusy) return;
+  if (!gameTitleOk(input.foreground()?.title || "")) return;
+  const now = Date.now();
+  const cluster = learn.lastInputAt > learn.lastShotAt && now - learn.lastInputAt >= 400 && now - learn.lastShotAt >= 2000;
+  const due = !learn.lastShotAt || now - learn.lastShotAt >= LEARN_SHOT_MS;
+  if (!due && !cluster) return;
+  learn.shotBusy = true;
+  try {
+    learn.lastShotAt = now;
+    const file = await captureToFile("shot", { outDir: learnShotsDir() });
+    learn.shots += 1;
+    const meta = { ts: new Date(now).toISOString(), file: path.basename(file), trigger: due ? "timer" : "input", roundId: learn.lastRoundId };
+    learn.writer.appendShot(meta);
+    learn.shotsList.push(meta);
+    if (learn.shotsList.length > LEARN_MAX_SHOTS) {
+      const old = learn.shotsList.shift();
+      if (old && old.file) fs.unlink(path.join(learnShotsDir(), old.file)).catch(() => {});
+    }
+    if (learn.shots === 1 || learn.shots % 10 === 0) log.info("learn()", "ảnh chụp", { shots: learn.shots, trigger: meta.trigger, file: meta.file, roundId: learn.lastRoundId });
+    sendLearnState();
+  } catch (e) {
+    log.warn("learn()", "chụp ảnh lỗi (vẫn tiếp tục ghi): " + (e?.message || e));
+  } finally {
+    learn.shotBusy = false;
+  }
+}
+
+async function learnMaybeSnapshot() {
+  if (!learnActive || !learn || !LEARN_VISION || learn.snapBusy) return;
+  if (!gameTitleOk(input.foreground()?.title || "")) return;
+  const now = Date.now();
+  if (learn.lastSnapshotAt && now - learn.lastSnapshotAt < learn.snapshotInterval) return;
+  learn.snapBusy = true;
+  try {
+    learn.lastSnapshotAt = now;
+    const shot = await captureToFile("learn", {});
+    const k = await ensureKb();
+    const res = await parseScreen({ imagePath: shot, kb: k, opencodeSessionId: session.opencodeSessionId });
+    noteProvider(res, "learn");
+    if (!res || res.error || !res.state) {
+      log.warn("learn()", "vision không đọc được (bỏ qua snapshot): " + (res?.error || "no JSON"));
+      return;
+    }
+    if (res.sessionId) session.opencodeSessionId = res.sessionId;
+    const state = normalizeState(res.state);
+    await applyItemDetection(shot, state);
+    let advice = null;
+    try { advice = runAdvisor({ state, kb: k, session, now: Date.now() }); } catch (e) { log.warn("learn()", "advisor lỗi (bỏ qua): " + (e?.message || e)); }
+    const snap = {
+      t: Date.now(), ts: new Date().toISOString(), roundId: state.roundId || null, stage: state.stage ?? null, screenType: state.screenType || "other",
+      level: state.level ?? null, gold: state.gold ?? null, hp: state.hp ?? null, timeLeft: state.planningTimeLeftSec ?? null,
+      shop: (state.shop || []).map((u) => u.name),
+      board: (state.board || []).map((u) => ({ name: u.name, star: u.star ?? 1, items: u.items || [] })),
+      bench: (state.bench || []).map((u) => u.name),
+      items: state.items || [],
+      augmentsOffered: (state.augmentsOffered || []).map((a) => a.name),
+      augmentsOwned: state.augmentsOwned || [],
+      traits: (state.traits || []).map((tr) => tr.name + " " + tr.count),
+      orbs: state.orbs ? state.orbs.length : 0,
+      advice: advice ? { compName: advice.finalComp?.name || advice.frame?.candidates?.[0]?.name || null, carryName: advice.finalComp?.carry?.name || advice.frame?.candidates?.[0]?.carry?.name || null } : null,
+      ms: res.ms ?? null, model: res.model || null, costUsd: res.costUsd ?? null,
+    };
+    learn.writer.appendSnapshot(snap);
+    learn.snapshotsList.push(snap);
+    learn.snapshots += 1;
+    learn.visionCost += Number(snap.costUsd) || 0;
+    if (snap.roundId) learn.lastRoundId = snap.roundId;
+    learn.lastScreenType = snap.screenType;
+    learn.snapshotInterval = snap.screenType === "combat" ? LEARN_COMBAT_SNAP_MS : LEARN_SNAP_MS;
+    log.info("learn()", "snapshot", { n: learn.snapshots, roundId: snap.roundId, screen: snap.screenType, gold: snap.gold, hp: snap.hp, level: snap.level, items: snap.items.length, ms: snap.ms });
+    learnStep("🎓 Học · " + (snap.roundId || "?") + " · " + (snap.hp ?? "?") + " máu · " + (snap.gold ?? "?") + " vàng · lv" + (snap.level ?? "?") + " · " + learn.shots + " ảnh · " + learn.inputs + " thao tác");
+    sendLearnState();
+    if (state.gameEnded === true) { log.info("learn()", "state.gameEnded — tự dừng học"); stopLearn("hết trận (gameEnded)"); return; }
+    learn.otherStreak = snap.screenType === "other" ? learn.otherStreak + 1 : 0;
+    if (learn.otherStreak >= 6) { log.info("learn()", "màn hình không phải TFT 6 lần liên tiếp — tự dừng học"); stopLearn("hết trận (other x6)"); }
+  } catch (e) {
+    log.warn("learn()", "snapshot lỗi (vẫn tiếp tục ghi): " + (e?.message || e));
+  } finally {
+    learn.snapBusy = false;
+  }
+}
+
+function learnStatsTick() {
+  if (!learnActive || !learn) return;
+  const c = learn.counts || {};
+  const changed = learn.inputs !== learn.lastLoggedInputs || learn.shots !== learn.lastLoggedShots || learn.snapshots !== learn.lastLoggedSnaps;
+  if (!changed) return;
+  learn.lastLoggedInputs = learn.inputs;
+  learn.lastLoggedShots = learn.shots;
+  learn.lastLoggedSnaps = learn.snapshots;
+  log.info("learn()", "tiến độ", { inputs: learn.inputs, clicks: c.click || 0, drags: c.drag || 0, keys: c.key || 0, shots: learn.shots, snapshots: learn.snapshots, roundId: learn.lastRoundId });
+  learnStep("🎓 Đang học · " + learn.inputs + " thao tác · " + learn.shots + " ảnh · " + learn.snapshots + " snapshot" + (learn.lastRoundId ? " · " + learn.lastRoundId : ""));
+}
+
+async function startLearn() {
+  if (learnActive) return { ok: true, already: true };
+  if (busy || syncing) return { ok: false, error: "Đang phân tích/nạp tri thức — đợi xong hoặc bấm Dừng trước nha anh." };
+  if (!input.available()) return { ok: false, error: "Học chơi chỉ hỗ trợ Windows." };
+  if (autoplayActive) stopAutoplay("chuyển sang Học chơi");
+  try {
+    // applyPreparedMatchIfAny() may call stopLearn("setup ván mới") — keep learnActive false until the marker is applied.
+    applyPreparedMatchIfAny();
+    const mh = ensureMatchRecord();
+    learnActive = true;
+    const startedAt = Date.now();
+    const ldir = await ensureLearnDir(session.id, { matchNumber: matchNumber ?? mh?.matchNumber ?? null, kbPatch: kb?.meta?.patch || null, startedAt }, HISTORY_DIR);
+    const writer = createLearnWriter(session.id, HISTORY_DIR);
+    learn = {
+      sessionId: session.id, matchNumber: matchNumber ?? mh?.matchNumber ?? null, startedAt, writer, tracker: new InputTracker(),
+      inputs: 0, snapshots: 0, shots: 0, inputsList: [], snapshotsList: [], shotsList: [], counts: { click: 0, drag: 0, key: 0 },
+      lastShotAt: 0, lastInputAt: 0, lastSnapshotAt: 0, snapshotInterval: LEARN_SNAP_MS,
+      lastRoundId: null, lastScreenType: null, otherStreak: 0, visionCost: 0, shotBusy: false, snapBusy: false,
+      lastLoggedInputs: 0, lastLoggedShots: 0, lastLoggedSnaps: 0, timers: [],
+    };
+    log.step("learn()", "startLearn()", "BẮT ĐẦU HỌC CHƠI", { sessionId: learn.sessionId, matchNumber: learn.matchNumber, dir: ldir, shotMs: LEARN_SHOT_MS, snapMs: LEARN_SNAP_MS, combatSnapMs: LEARN_COMBAT_SNAP_MS, maxShots: LEARN_MAX_SHOTS, vision: LEARN_VISION });
+    recordEvent(session.id, { type: "learn-start", source: "learn" }).catch(() => {});
+    sendLearnState();
+    send({ type: "progress", text: "🎓 Đang học chơi — em chỉ ghi lại (ảnh + chuột/phím + trạng thái), không bấm gì vào game. Ván #" + (learn.matchNumber ?? "?") + "." });
+    learn.timers.push(setInterval(learnPollInputs, 25));
+    learn.timers.push(setInterval(() => { learnMaybeShot("timer").catch(() => {}); }, 1000));
+    learn.timers.push(setInterval(() => { learnMaybeSnapshot().catch(() => {}); }, 1000));
+    learn.timers.push(setInterval(learnStatsTick, 5000));
+    return { ok: true, started: true, sessionId: learn.sessionId, matchNumber: learn.matchNumber };
+  } catch (e) {
+    learnActive = false;
+    learn = null;
+    log.fail("learn()", "startLearn()", e);
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
+function stopLearn(reason = "người dùng bấm Dừng học") {
+  const was = learnActive;
+  learnActive = false;
+  const L = learn;
+  learn = null;
+  if (!was || !L) return { ok: true, was };
+  try { for (const tm of L.timers || []) clearInterval(tm); } catch {}
+  const endedAt = Date.now();
+  (async () => {
+    try {
+      await L.writer.flush();
+      await pruneLearnShots({ historyDir: HISTORY_DIR });
+      let result = null;
+      try { result = JSON.parse(await fs.readFile(path.join(L.writer.dir, "result.json"), "utf8")); } catch {}
+      const summary = buildLearnSummary({ sessionId: L.sessionId, matchNumber: L.matchNumber, startedAt: L.startedAt, endedAt, inputs: L.inputsList, snapshots: L.snapshotsList, shots: L.shots, result, layout });
+      summary.reason = reason;
+      summary.wheel = "not-recorded-v1";
+      await L.writer.writeSummary(summary);
+      await L.writer.flush();
+      const c = summary.metrics || {};
+      log.ok("learn()", "DỪNG HỌC CHƠI", { reason, sessionId: L.sessionId, matchNumber: L.matchNumber, durationMs: endedAt - L.startedAt, inputs: L.inputs, clicks: c.clicks || 0, drags: c.drags || 0, keys: c.keys || 0, xpClicks: c.xpClicks || 0, rerollClicks: c.rerollClicks || 0, shots: L.shots, snapshots: L.snapshots, dir: L.writer.dir });
+      recordEvent(L.sessionId, { type: "learn-end", reason, inputs: L.inputs, shots: L.shots, snapshots: L.snapshots }).catch(() => {});
+      send({ type: "learn", active: false, sessionId: L.sessionId, matchNumber: L.matchNumber, summary: { inputs: L.inputs, shots: L.shots, snapshots: L.snapshots, dir: L.writer.dir, durationMs: endedAt - L.startedAt } });
+      send({ type: "notice", text: "🎓 Đã dừng học chơi (" + reason + ") — ghi " + L.inputs + " thao tác, " + L.shots + " ảnh, " + L.snapshots + " snapshot." });
+    } catch (e) {
+      log.warn("learn()", "lỗi khi chốt dữ liệu học: " + (e?.message || e));
+    }
+  })();
+  return { ok: true, was };
 }
 
 function registerHotkeys() {
@@ -1022,6 +1258,10 @@ function registerHotkeys() {
     if (autoplayActive) stopAutoplay("hotkey " + HOTKEYS.autoPlay);
     else startAutoplay();
   }, "autoPlay");
+  bind(HOTKEYS.learn, () => {
+    if (learnActive) stopLearn("hotkey " + HOTKEYS.learn);
+    else startLearn().catch((e) => log.fail("learn()", "hotkey", e));
+  }, "learn");
   if (failed.length) send({ type: "notice", text: `Không đăng ký được hotkey: ${failed.join(", ")} — dùng nút trên overlay.` });
 }
 
@@ -1052,6 +1292,14 @@ ipcMain.handle("tft:autoplayStop", () => {
   log.info("ipc", "tft:autoplayStop (nút bấm)");
   return stopAutoplay("nút Dừng Auto");
 });
+ipcMain.handle("tft:learnStart", async () => {
+  log.info("ipc", "tft:learnStart (nút bấm)");
+  return startLearn();
+});
+ipcMain.handle("tft:learnStop", () => {
+  log.info("ipc", "tft:learnStop (nút bấm)");
+  return stopLearn("nút Dừng học");
+});
 ipcMain.handle("tft:setCompact", (_event, compact) => applyWindowSize(!!compact));
 ipcMain.handle("tft:hide", () => {
   if (win) win.hide();
@@ -1063,7 +1311,7 @@ ipcMain.handle("tft:quit", () => {
 });
 ipcMain.handle("tft:getState", () => ({
   kbInfo: kbInfo(), hotkeys: HOTKEYS, model: OPENCODE.visionModel, models: OPENCODE.visionModels, lastSyncReport,
-  route: routeUi(), autoplay: autoplayActive, actionsFile: actionsFileFor(), layout, compact: compactMode,
+  route: routeUi(), autoplay: autoplayActive, mode: learnActive ? "learn" : autoplayActive ? "auto" : "idle", learn: learnStatus(), actionsFile: actionsFileFor(), layout, compact: compactMode,
   history: { matches: listMatches().length, lessons: countLessons(), nextMatchNumber: nextMatchNumber(), dir: HISTORY_DIR, prepared: readPreparedMatch(), matchNumber },
 }));
 
@@ -1096,6 +1344,7 @@ if (!gotLock) {
     pruneOldSessions(SESSIONS_DIR, 5).catch(() => {});
     mediaGc("startup", true).catch(() => {});
     pruneHistory().then((r) => log.info("history", "dọn lịch sử ván", { dir: HISTORY_DIR, ...r })).catch(() => {});
+    pruneLearnShots({ historyDir: HISTORY_DIR }).then((r) => { if (r.deleted) log.info("learn()", "dọn ảnh học cũ", r); }).catch(() => {});
     setInterval(() => mediaGc("hourly", true).catch(() => {}), 60 * 60 * 1000);
     log.info("history", "lịch sử ván trước", { matches: listMatches().length, lessons: countLessons(), nextMatchNumber: nextMatchNumber(), dir: HISTORY_DIR });
     setTimeout(() => autoSyncIfNeeded("startup").catch((e) => log.fail("autoSyncIfNeeded()", "startup", e)), 1200);

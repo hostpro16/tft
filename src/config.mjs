@@ -70,6 +70,7 @@ export const HOTKEYS = Object.freeze({
   newGame: "F6",   // Trận mới
   toggle: "F7",    // Ẩn/hiện overlay
   autoPlay: "F10", // Bật/tắt auto-play (tự click, tự chơi)
+  learn: "F4",     // Bật/tắt chế độ Học anh chơi (chỉ ghi, không gửi input)
 });
 
 export const KB_FRESH_MS = 60 * 60 * 1000; // 1 hour
