@@ -1,5 +1,5 @@
 // Post-match learn analysis: turn the big-picture summary into a readable markdown report.
-import { classifyZone } from "./learn-recorder.mjs";
+import { classifyZone, toLayoutNorm } from "./learn-recorder.mjs";
 import { DEFAULT_LAYOUT } from "./game-layout.mjs";
 
 const num = (v, d = "?") => (v == null || Number.isNaN(Number(v)) ? d : String(v));
@@ -105,8 +105,10 @@ export function renderLearnAnalysis({ summary = {}, snapshots = [], inputs = [],
   let placing = 0;
   for (const ev of inputs || []) {
     if (!ev || ev.type !== "drag" || !ev.from || !ev.to) continue;
-    const zf = classifyZone(ev.from.nx, ev.from.ny, layout);
-    const zt = classifyZone(ev.to.nx, ev.to.ny, layout);
+    const pf = toLayoutNorm(ev.from.nx, ev.from.ny, ev.win);
+    const pt = toLayoutNorm(ev.to.nx, ev.to.ny, ev.win);
+    const zf = classifyZone(pf.x, pf.y, layout);
+    const zt = classifyZone(pt.x, pt.y, layout);
     if (!zf.startsWith("bench:") || !zt.startsWith("board:")) continue;
     placing += 1;
     const slot = Number(zt.split(":")[1]);

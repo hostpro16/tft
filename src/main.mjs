@@ -1068,41 +1068,44 @@ function learnPollInputs() {
 }
 
 async function learnMaybeShot(trigger) {
-  if (!learnActive || !learn || learn.shotBusy) return;
+  const L = learn;
+  if (!learnActive || !L || L.shotBusy) return;
   if (!gameTitleOk(input.foreground()?.title || "")) return;
   const now = Date.now();
-  const cluster = learn.lastInputAt > learn.lastShotAt && now - learn.lastInputAt >= 400 && now - learn.lastShotAt >= 2000;
-  const due = !learn.lastShotAt || now - learn.lastShotAt >= LEARN_SHOT_MS;
+  const cluster = L.lastInputAt > L.lastShotAt && now - L.lastInputAt >= 400 && now - L.lastShotAt >= 2000;
+  const due = !L.lastShotAt || now - L.lastShotAt >= LEARN_SHOT_MS;
   if (!due && !cluster) return;
-  learn.shotBusy = true;
+  L.shotBusy = true;
   try {
-    learn.lastShotAt = now;
-    const file = await captureToFile("shot", { outDir: learnShotsDir() });
-    learn.shots += 1;
-    const meta = { ts: new Date(now).toISOString(), file: path.basename(file), trigger: due ? "timer" : "input", roundId: learn.lastRoundId };
-    learn.writer.appendShot(meta);
-    learn.shotsList.push(meta);
-    if (learn.shotsList.length > LEARN_MAX_SHOTS) {
-      const old = learn.shotsList.shift();
-      if (old && old.file) fs.unlink(path.join(learnShotsDir(), old.file)).catch(() => {});
+    L.lastShotAt = now;
+    const file = await captureToFile("shot", { outDir: path.join(L.writer.dir, "shots") });
+    if (learn !== L || !learnActive) return;
+    L.shots += 1;
+    const meta = { ts: new Date(now).toISOString(), file: path.basename(file), trigger: due ? "timer" : "input", roundId: L.lastRoundId };
+    L.writer.appendShot(meta);
+    L.shotsList.push(meta);
+    if (L.shotsList.length > LEARN_MAX_SHOTS) {
+      const old = L.shotsList.shift();
+      if (old && old.file) fs.unlink(path.join(L.writer.dir, "shots", old.file)).catch(() => {});
     }
-    if (learn.shots === 1 || learn.shots % 10 === 0) log.info("learn()", "ảnh chụp", { shots: learn.shots, trigger: meta.trigger, file: meta.file, roundId: learn.lastRoundId });
+    if (L.shots === 1 || L.shots % 10 === 0) log.info("learn()", "ảnh chụp", { shots: L.shots, trigger: meta.trigger, file: meta.file, roundId: L.lastRoundId });
     sendLearnState();
   } catch (e) {
     log.warn("learn()", "chụp ảnh lỗi (vẫn tiếp tục ghi): " + (e?.message || e));
   } finally {
-    learn.shotBusy = false;
+    L.shotBusy = false;
   }
 }
 
 async function learnMaybeSnapshot() {
-  if (!learnActive || !learn || !LEARN_VISION || learn.snapBusy) return;
+  const L = learn;
+  if (!learnActive || !L || !LEARN_VISION || L.snapBusy) return;
   if (!gameTitleOk(input.foreground()?.title || "")) return;
   const now = Date.now();
-  if (learn.lastSnapshotAt && now - learn.lastSnapshotAt < learn.snapshotInterval) return;
-  learn.snapBusy = true;
+  if (L.lastSnapshotAt && now - L.lastSnapshotAt < L.snapshotInterval) return;
+  L.snapBusy = true;
   try {
-    learn.lastSnapshotAt = now;
+    L.lastSnapshotAt = now;
     const shot = await captureToFile("learn", {});
     const k = await ensureKb();
     const res = await parseScreen({ imagePath: shot, kb: k, opencodeSessionId: session.opencodeSessionId });
@@ -1114,6 +1117,7 @@ async function learnMaybeSnapshot() {
     if (res.sessionId) session.opencodeSessionId = res.sessionId;
     const state = normalizeState(res.state);
     await applyItemDetection(shot, state);
+    if (learn !== L || !learnActive) return;
     let advice = null;
     try { advice = runAdvisor({ state, kb: k, session, now: Date.now() }); } catch (e) { log.warn("learn()", "advisor lỗi (bỏ qua): " + (e?.message || e)); }
     const snap = {
@@ -1130,23 +1134,23 @@ async function learnMaybeSnapshot() {
       advice: advice ? { compName: advice.finalComp?.name || advice.frame?.candidates?.[0]?.name || null, carryName: advice.finalComp?.carry?.name || advice.frame?.candidates?.[0]?.carry?.name || null } : null,
       ms: res.ms ?? null, model: res.model || null, costUsd: res.costUsd ?? null,
     };
-    learn.writer.appendSnapshot(snap);
-    learn.snapshotsList.push(snap);
-    learn.snapshots += 1;
-    learn.visionCost += Number(snap.costUsd) || 0;
-    if (snap.roundId) learn.lastRoundId = snap.roundId;
-    learn.lastScreenType = snap.screenType;
-    learn.snapshotInterval = snap.screenType === "combat" ? LEARN_COMBAT_SNAP_MS : LEARN_SNAP_MS;
-    log.info("learn()", "snapshot", { n: learn.snapshots, roundId: snap.roundId, screen: snap.screenType, gold: snap.gold, hp: snap.hp, level: snap.level, items: snap.items.length, ms: snap.ms });
-    learnStep("🎓 Học · " + (snap.roundId || "?") + " · " + (snap.hp ?? "?") + " máu · " + (snap.gold ?? "?") + " vàng · lv" + (snap.level ?? "?") + " · " + learn.shots + " ảnh · " + learn.inputs + " thao tác");
+    L.writer.appendSnapshot(snap);
+    L.snapshotsList.push(snap);
+    L.snapshots += 1;
+    L.visionCost += Number(snap.costUsd) || 0;
+    if (snap.roundId) L.lastRoundId = snap.roundId;
+    L.lastScreenType = snap.screenType;
+    L.snapshotInterval = snap.screenType === "combat" ? LEARN_COMBAT_SNAP_MS : LEARN_SNAP_MS;
+    log.info("learn()", "snapshot", { n: L.snapshots, roundId: snap.roundId, screen: snap.screenType, gold: snap.gold, hp: snap.hp, level: snap.level, items: snap.items.length, ms: snap.ms });
+    learnStep("🎓 Học · " + (snap.roundId || "?") + " · " + (snap.hp ?? "?") + " máu · " + (snap.gold ?? "?") + " vàng · lv" + (snap.level ?? "?") + " · " + L.shots + " ảnh · " + L.inputs + " thao tác");
     sendLearnState();
     if (state.gameEnded === true) { log.info("learn()", "state.gameEnded — tự dừng học"); stopLearn("hết trận (gameEnded)"); return; }
-    learn.otherStreak = snap.screenType === "other" ? learn.otherStreak + 1 : 0;
-    if (learn.otherStreak >= 6) { log.info("learn()", "màn hình không phải TFT 6 lần liên tiếp — tự dừng học"); stopLearn("hết trận (other x6)"); }
+    L.otherStreak = snap.screenType === "other" ? L.otherStreak + 1 : 0;
+    if (L.otherStreak >= 6) { log.info("learn()", "màn hình không phải TFT 6 lần liên tiếp — tự dừng học"); stopLearn("hết trận (other x6)"); }
   } catch (e) {
     log.warn("learn()", "snapshot lỗi (vẫn tiếp tục ghi): " + (e?.message || e));
   } finally {
-    learn.snapBusy = false;
+    L.snapBusy = false;
   }
 }
 

@@ -171,3 +171,12 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - **Playbook seed:** comp `431022` Trickshot · Draven · Kai'Sa (lên cấp 4@2-1/5@3-1/6@3-2/7@4-1/8@5-1; roll lvl 7 từ 4-1 sàn 10 vàng; đồ Draven/Kai'Sa/Braum/Swain; tank trên giữa – carry góc sau).
 - **Test:** 123/123 pass, `npm run check` OK. Git: `origin/main` (commit mới nhất sau khi push).
 - **TODO còn lại:** auto-sell tướng rác khi bench 9/9; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build carry; bỏ qua vision khi combat để tiết kiệm; ghi bánh xe cuộn cho Học chơi (v2).
+
+## Cập nhật sau Ván #4 — Học chơi HẠNG 1 (2026-12-25 22:45)
+
+- **Ván #4 hoàn tất: HẠNG 1** (6-2, 24 máu) — anh ViAn tự chơi tay, bật Học chơi (F4), session `g1798232434105` đã `finished` (`history.mjs result` tự finalizeMatch).
+- Hướng chơi thắng: lõi **Bừa Bộn (Cluttered Mind)** lấp bench 9/9 → +3 XP/vòng + tướng Cổ Điển đầu game → chốt **Cổ Điển**; Fast 8 @ 4-1 (56 vàng → 6), lv9 @ 5-5, giữ HP 52 suốt stage 4; bị nhà Cổ Điển khác cướp Thresh 2★ → giữ tiền đợi họ bị loại rồi mới roll.
+- **Playbook:** đã thêm comp `431004` Classical · Thresh (levelRounds 4@2-1/5@2-4/6@3-2/7@3-6/8@4-1/9@5-5; roll lvl 8 từ 4-1 sàn 10; itemOrder Jhin/Thresh/Mel/Vladimir/Galio/Nasus; augments Bừa Bộn/Kỷ Nguyên/Cổ Điển; contested note). Xem `docs/OBSERVED-PLAY.md` mục Ván #4.
+- **Đã vá tool sau ván:** `analyze-learn.mjs` (import HISTORY_DIR + tự recompute metrics từ raw inputs), `toLayoutNorm()` quy đổi toạ độ window→layout (xpClicks đúng 25), race `stopLearn` ở `learnMaybeShot/learnMaybeSnapshot`, `history.mjs result` finalize match. Test 124/124 pass; app đã restart bản mới.
+- **Ván kế tiếp = Ván #5** (chưa setup): khi anh nói setup ván mới → `node scripts/setup-match.mjs`; chơi xong học → `history.mjs result <id> <hạng>` → `analyze-learn.mjs <id>` → lessons + playbook.
+- **Còn TODO:** auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build; bỏ qua vision combat; vision noise (round sai 6-2→5-7, board ảo, 2★/3★ luôn 0 — cần lọc/đối chiếu ảnh).

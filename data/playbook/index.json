@@ -1,7 +1,93 @@
 {
-  "updatedAt": "2026-12-25T20:06:03.065Z",
+  "updatedAt": "2026-12-25T21:44:12.911Z",
   "patch": "19.2b",
   "comps": {
+    "431004": {
+      "name": "Classical · Thresh",
+      "levelRounds": {
+        "4": "2-1",
+        "5": "2-4",
+        "6": "3-2",
+        "7": "3-6",
+        "8": "4-1",
+        "9": "5-5"
+      },
+      "roll": {
+        "level": 8,
+        "fromRound": "4-1",
+        "floorGold": 10,
+        "note": "Fast 8: lên 8 @ 4-1 rồi dốc vàng roll tìm Jhin/Thresh/Mel/Vladimir 2★ (Ván #4: 56 vàng → 6 ở 4-1); tích vàng lên 9 @ 5-5 rồi roll hoàn thiện board; không chờ 50 vàng"
+      },
+      "itemOrder": {
+        "Jhin": [
+          "Infinity Edge",
+          "Last Whisper",
+          "Deathblade",
+          "Giant Slayer"
+        ],
+        "Thresh": [
+          "Gargoyle Stoneplate",
+          "Spirit Visage",
+          "Crownguard",
+          "Warmog's Armor"
+        ],
+        "Mel": [
+          "Morellonomicon",
+          "Spear of Shojin",
+          "Void Staff"
+        ],
+        "Vladimir": [
+          "Blue Buff",
+          "Morellonomicon",
+          "Spear of Shojin"
+        ],
+        "Galio": [
+          "Gargoyle Stoneplate",
+          "Evenshroud",
+          "Thief's Gloves"
+        ],
+        "Nasus": [
+          "Gargoyle Stoneplate",
+          "Evenshroud",
+          "Sunfire Cape"
+        ]
+      },
+      "components": [
+        "B.F. Sword",
+        "Recurve Bow",
+        "Sparring Gloves",
+        "Needlessly Large Rod",
+        "Tear of the Goddess",
+        "Chain Vest",
+        "Giants Belt"
+      ],
+      "augments": [
+        "Bừa Bộn",
+        "Cluttered Mind",
+        "Kỷ Nguyên",
+        "Epoch",
+        "Vương Miện Cổ Điển",
+        "Vòng Tròn Cổ Điển",
+        "Classical Crown",
+        "Classical Circlet"
+      ],
+      "placement": "Tank (Thresh/Galio/Nasus/K'Sante/Vladimir/Mel) hàng trên giữa; carry Jhin/Lucian góc sau. Mục tiêu Cổ Điển 4–6 + Jazz 3 (Galio/Lucian/Bard/Smeech) + Encore 2 (Jhin/Lucian) + Hát Chính 2 (Thresh/Galio) + Vệ Sĩ 2 (Nasus/K'Sante) + Pháp Sư 2 (Mel/Vladimir).",
+      "evidence": [
+        {
+          "source": "Ván #4 Học chơi hạng 1 (g1798232434105, 6-2 còn 24 máu, 37 phút)",
+          "note": "Lõi Bừa Bộn (Cluttered Mind) lấp bench 9/9 → +3 XP/vòng + tướng Cổ Điển đầu game → chốt Cổ Điển; Fast 8 @ 4-1, lv9 @ 5-5, giữ HP 52 suốt stage 4; 25 click mua XP, 13 click xoay bài."
+        },
+        {
+          "source": "KB TFTSet19 19.2b comp 431004 levelPlan",
+          "note": "lv5@2-5 · lv6@3-2 · lv7@3-6 · lv8@4-2 · lv9@5-3 (khớp Ván #4)"
+        },
+        {
+          "source": "Anh ViAn kể lại Ván #4 (2026-12-25)",
+          "note": "Nhà khác chơi Cổ Điển cướp Thresh 2★ → giữ tiền đợi họ bị loại → Thresh về chợ → mới xoay bài tìm tướng."
+        }
+      ],
+      "contested": "Khi có nhà khác chơi Cổ Điển và giữ Thresh/Jhin: KHÔNG dốc hết vàng roll tranh; giữ tiền chờ đối thủ máu thấp bị loại để tướng trả lại pool rồi mới xoay bài tìm 2★ (Ván #4: đợi nhà Cổ Điển kia bị loại mới roll ra Thresh)."
+    },
     "431022": {
       "name": "Trickshot · Draven · Kai'Sa",
       "levelRounds": {

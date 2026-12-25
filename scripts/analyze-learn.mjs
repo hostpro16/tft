@@ -3,8 +3,10 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { HISTORY_DIR } from "../src/config.mjs";
+import { HISTORY_DIR } from "../src/history.mjs";
 import { learnDirFor, writeLearnResult } from "../src/learn-store.mjs";
+import { buildLearnSummary } from "../src/learn-recorder.mjs";
+import { DEFAULT_LAYOUT } from "../src/game-layout.mjs";
 import { renderLearnAnalysis } from "../src/learn-analysis.mjs";
 import { loadKb } from "../src/kb.mjs";
 
@@ -27,7 +29,17 @@ if (placementArg != null && Number.isFinite(Number(placementArg))) {
 }
 let kb = null;
 try { kb = loadKb(); } catch {}
-const md = renderLearnAnalysis({ summary: { ...summary, placement: result?.placement ?? summary.placement, lp: result?.lp ?? summary.lp }, snapshots, inputs, result, kb });
+// Recompute metrics from raw inputs/snapshots so fixes to zone classification / layout conversion apply to old sessions too.
+const recomputed = buildLearnSummary({
+  sessionId: summary.sessionId || sessionId, matchNumber: summary.matchNumber ?? null,
+  startedAt: summary.startedAt ?? null, endedAt: summary.endedAt ?? null,
+  inputs, snapshots, shots: summary.shots ?? summary.metrics?.shots ?? 0, result, layout: DEFAULT_LAYOUT,
+});
+recomputed.reason = summary.reason || null;
+recomputed.wheel = summary.wheel || "not-recorded-v1";
+recomputed.placement = result?.placement ?? summary.placement ?? recomputed.placement;
+recomputed.lp = result?.lp ?? summary.lp ?? recomputed.lp;
+const md = renderLearnAnalysis({ summary: recomputed, snapshots, inputs, result, kb, layout: DEFAULT_LAYOUT });
 const out = path.join(ldir, "analysis.md");
 await fsp.writeFile(out, md, "utf8");
 console.log("Đã ghi phân tích:", out);

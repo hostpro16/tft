@@ -24,3 +24,14 @@
   4. **Bàn ghép đồ:** vision chính trả items [] nhưng crop-read đã đọc đúng: Áo Choàng Bạc, Giáp Lưới, Gậy Quá Khổ, Đai Khổng Lồ (Ván #3).
   5. **Quản lý bench:** giữ nhiều bản sao cho 3★; khi bench đầy phải bán tướng rác (auto chưa có sell — TODO).
   6. **Tempo:** từ 3-4 mất máu nhanh (50→38→28→18→4); nên ổn định 2★ + ghép đồ sớm hơn, không để roll cạn vàng mà board không lên sao.
+
+## Ván #4 — Học chơi HẠNG 1 (Cổ Điển · Jhin, 2026-12-25)
+
+- Session `g1798232434105` · 37 phút · 422 ảnh · 280 snapshot · 267 click · 229 kéo · 9 phím · kết thúc ở 6-2 còn 24 máu (vision ghi nhầm 5-7), **hạng 1**.
+- **Đầu game:** lấy lõi Vàng **Bừa Bộn** (Cluttered Mind) — lấp đầy hàng chờ 9/9 trước cuối player combat để **+3 XP mỗi vòng** (fast 8 miễn phí); shop ra tướng **Cổ Điển** → chốt hướng **Cổ Điển** ngay, không pivot.
+- **Tempo:** lv2@1-3 · lv3@1-4 · lv4@2-1 · lv5@2-4 · lv6@3-2 · lv7@3-6 · **lv8@4-1** · **lv9@5-5**; ~25 click mua XP (~100 vàng), 13 click xoay bài (~26 vàng).
+- **Kinh tế/HP:** tích 56 vàng ở 4-1 → dốc roll xuống 6; chấp nhận 100→52 máu trong stage 3; giữ 52 máu suốt 4-1→5-2; 5-5 lên 9 roll hoàn thiện; kết 6-2 còn 24 máu.
+- **Tranh tướng:** nhà khác chơi Cổ Điển cướp Thresh 2★ → cuối trận **giữ tiền**, đợi nhà đó máu thấp bị loại → Thresh trả lại pool/chợ → lúc đó mới xoay bài tìm tướng.
+- **Đội hình cuối:** Cổ Điển 4–6 + Jazz 3 (Galio/Lucian/Bard/Smeech) + Encore 2 (Jhin/Lucian) + Hát Chính 2 (Thresh/Galio) + Pháp Sư 2 (Mel/Vladimir) + Vệ Sĩ 2 (Nasus/K'Sante). Đồ: Jhin = Infinity Edge + Last Whisper + Deathblade/Giant Slayer; Thresh = Gargoyle Stoneplate + Spirit Visage + Crownguard; Mel = Morellonomicon + Spear of Shojin + Void Staff; Vladimir = Blue Buff + Morellonomicon.
+- **Playbook:** đã thêm comp `431004` Classical · Thresh vào `data/playbook/index.json` + `PLAYBOOK.md`.
+- **Tool fixes:** `analyze-learn.mjs` import đúng + tự tính lại metrics; `toLayoutNorm()` quy đổi toạ độ window→layout (xpClicks 0→25); race `stopLearn` (learnMaybeShot/Snapshot) đã vá; `history.mjs result` tự finalizeMatch.

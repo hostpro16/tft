@@ -75,7 +75,7 @@ test("InputTracker emits key only on up->down transition with modifier flags", (
   assert.deepEqual(tr.sample(frame({ t: 1050, keysDown: [0x10] })), []);
 });
 
-import { classifyZone, buildLearnSummary } from "../src/learn-recorder.mjs";
+import { classifyZone, buildLearnSummary, toLayoutNorm } from "../src/learn-recorder.mjs";
 import { DEFAULT_LAYOUT } from "../src/game-layout.mjs";
 
 test("classifyZone maps normalized points to game areas using the layout", () => {
@@ -99,8 +99,14 @@ test("buildLearnSummary aggregates rounds, tempo, form timing, hp drops and inpu
     snap({ t: 30000, screenType: "combat", level: 4, gold: 6, board: [{ name: "Kennen", star: 2 }], advice: { compName: "Renegade · Qiyana", carryName: "Qiyana" } }),
     snap({ t: 60000, roundId: "2-2", hp: 92, gold: 12, level: 4, board: [{ name: "Kennen", star: 2 }, { name: "Yasuo", star: 3 }], advice: { compName: "Renegade · Qiyana", carryName: "Qiyana" } }),
   ];
-  const win = { x: 0, y: 0, width: 1000, height: 1000 };
-  const p = (nx, ny) => ({ x: nx, y: ny, nx, ny });
+  const win = { x: -8, y: -20, width: 2576, height: 1408 };
+  // inputs carry window-normalized nx/ny; convert layout-normalized (2560x1440) test points into that space
+  const p = (lx, ly) => {
+    const px = (lx / 1000) * 2560, py = (ly / 1000) * 1440;
+    const nx = Math.round(((px - win.x) / win.width) * 1000);
+    const ny = Math.round(((py - win.y) / win.height) * 1000);
+    return { x: px, y: py, nx, ny };
+  };
   const inputs = [
     { t: 5000, type: "click", button: "left", ...p(202, 840), win },
     { t: 6000, type: "click", button: "left", ...p(202, 907), win },
@@ -142,4 +148,11 @@ test("buildLearnSummary aggregates rounds, tempo, form timing, hp drops and inpu
   assert.equal(s.metrics.places, 1);
   assert.equal(s.metrics.shots, 3);
   assert.equal(s.metrics.snapshots, 3);
+});
+
+test("toLayoutNorm converts window-normalized coords to layout-normalized coords", () => {
+  const win = { x: -8, y: -20, width: 2576, height: 1408 };
+  const p = toLayoutNorm(Math.round(((202 / 1000 * 2560 - win.x) / win.width) * 1000), Math.round(((840 / 1000 * 1440 - win.y) / win.height) * 1000), win);
+  assert.ok(Math.abs(p.x - 202) < 1.5 && Math.abs(p.y - 840) < 1.5, JSON.stringify(p));
+  assert.deepEqual(toLayoutNorm(202, 840, null), { x: 202, y: 840 });
 });

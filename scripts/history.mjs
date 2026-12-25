@@ -6,7 +6,7 @@
 //   node scripts/history.mjs show [latest|<id>]
 import fs from "node:fs";
 import path from "node:path";
-import { HISTORY_DIR, listMatches, readLessons, recordLesson, writeIndex, writeLessonsMd, matchDir } from "../src/history.mjs";
+import { HISTORY_DIR, listMatches, readLessons, recordLesson, writeIndex, writeLessonsMd, matchDir, finalizeMatch } from "../src/history.mjs";
 import { writeLearnResult } from "../src/learn-store.mjs";
 
 const args = process.argv.slice(2);
@@ -57,6 +57,15 @@ async function main() {
     if (!sessionId || !Number.isFinite(placement)) { console.error("Usage: history.mjs result <sessionId> <placement> [--lp N]"); process.exit(1); }
     const p = await writeLearnResult(sessionId, { placement, lp: flag("--lp") != null ? Number(flag("--lp")) : null });
     console.log("Đã ghi kết quả học:", p);
+    // Also finalize the match record (status finished + index) using the last learn snapshot as final state.
+    let finalState = null;
+    try {
+      const snaps = fs.readFileSync(path.join(matchDir(sessionId, HISTORY_DIR), "learn", "snapshots.jsonl"), "utf8").trim().split(/\r?\n/).filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      const last = [...snaps].reverse().find((s) => s.roundId);
+      if (last) finalState = { roundId: last.roundId, stage: last.stage ?? null, level: last.level ?? null, gold: last.gold ?? null, hp: last.hp ?? null, screenType: "learn-end" };
+    } catch {}
+    const fin = await finalizeMatch({ sessionId, reason: "kết quả học chơi", state: finalState, stats: { placement, lp: flag("--lp") != null ? Number(flag("--lp")) : null, source: "learn" } });
+    if (fin) console.log("Đã chốt ván:", fin.id, "hạng", placement, fin.alreadyFinal ? "(đã chốt trước đó)" : "");
     return;
   }
   if (cmd === "show") {

@@ -1,5 +1,15 @@
 // Learn-mode pure input recorder: click/drag/key events + window-rect normalization (no fs, no Electron).
 
+// Convert a window-normalized point (inputs.jsonl nx/ny, relative to TFT window rect) into the
+// layout coordinate space (0-1000 of the 2560x1440 reference screen used by game-layout.mjs).
+export function toLayoutNorm(nx, ny, win) {
+  const x = Number(nx), y = Number(ny);
+  if (!win || !(win.width > 0) || !(win.height > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return { x, y };
+  const px = win.x + (x / 1000) * win.width;
+  const py = win.y + (y / 1000) * win.height;
+  return { x: (px / 2560) * 1000, y: (py / 1440) * 1000 };
+}
+
 export function normPoint(x, y, win) {
   if (!win || !(win.width > 0) || !(win.height > 0)) return { nx: 0, ny: 0 };
   const clamp = (v) => Math.max(0, Math.min(1000, v));
@@ -179,7 +189,8 @@ export function buildLearnSummary({ sessionId = null, matchNumber = null, starte
     if (ev.type === "wheel") { metrics.wheel += 1; continue; }
     if (ev.type === "click") {
       metrics.clicks += 1;
-      const z = classifyZone(ev.nx, ev.ny, layout || {});
+      const p = toLayoutNorm(ev.nx, ev.ny, ev.win);
+      const z = classifyZone(p.x, p.y, layout || {});
       bump(metrics.inputByZone, z);
       if (z === "buyXp") { metrics.xpClicks += 1; metrics.goldSpentXpEst += 4; }
       if (z === "reroll") { metrics.rerollClicks += 1; metrics.goldSpentRerollEst += 2; }
@@ -187,8 +198,10 @@ export function buildLearnSummary({ sessionId = null, matchNumber = null, starte
     }
     if (ev.type === "drag") {
       metrics.drags += 1;
-      const zf = classifyZone(ev.from?.nx, ev.from?.ny, layout || {});
-      const zt = classifyZone(ev.to?.nx, ev.to?.ny, layout || {});
+      const pf = toLayoutNorm(ev.from?.nx, ev.from?.ny, ev.win);
+      const pt = toLayoutNorm(ev.to?.nx, ev.to?.ny, ev.win);
+      const zf = classifyZone(pf.x, pf.y, layout || {});
+      const zt = classifyZone(pt.x, pt.y, layout || {});
       bump(metrics.inputByZone, zf);
       if (zf.startsWith("bench:") && zt.startsWith("board:")) metrics.places += 1;
       if (zf.startsWith("item:") && zt.startsWith("item:")) { metrics.combines += 1; }

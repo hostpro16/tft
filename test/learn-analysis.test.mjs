@@ -27,8 +27,14 @@ const snapshots = [
   { roundId: "2-1", items: ["Cung Gỗ", "Gậy Quá Khổ"], augmentsOwned: ["Tăng Vốn"], augmentsOffered: ["Hộp Mù", "Tăng Vốn"], board: [{ name: "Braum", star: 1 }] },
   { roundId: "4-1", items: ["Cuồng Đao Guinsoo"], augmentsOwned: ["Tăng Vốn", "Quà Sinh Nhật"], augmentsOffered: [], board: [{ name: "Braum", star: 2 }] },
 ];
-const win = { x: 0, y: 0, width: 1000, height: 1000 };
-const p = (nx, ny) => ({ x: nx, y: ny, nx, ny });
+const win = { x: -8, y: -20, width: 2576, height: 1408 };
+// layout-normalized (2560x1440) test points -> window-normalized nx/ny used by real inputs
+const p = (lx, ly) => {
+  const px = (lx / 1000) * 2560, py = (ly / 1000) * 1440;
+  const nx = Math.round(((px - win.x) / win.width) * 1000);
+  const ny = Math.round(((py - win.y) / win.height) * 1000);
+  return { x: px, y: py, nx, ny };
+};
 const inputs = [
   { t: 1, type: "click", ...p(202, 840), win },
   { t: 2, type: "drag", from: p(224, 690), to: p(500, 315), win },
