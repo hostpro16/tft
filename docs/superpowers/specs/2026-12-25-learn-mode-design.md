@@ -66,11 +66,11 @@ TFT Quân Sư có **2 chế độ** trên cùng overlay:
   - `wheel`: gộp mỗi 100ms → `{t, type:"wheel", delta, x, y}`.
 - Phím: các VK game-relevant (A–Z, 0–9, Space, Enter, Tab, Esc, mũi tên, Shift/Ctrl/Alt là cờ `mods`) → chỉ ghi lúc **nhấn xuống**: `{t, type:"key", key:"D", vk, mods}`.
 - Mỗi event kèm `roundId` gần nhất (từ snapshot) + `screenType` gần nhất.
-- Ghi nối vào `data/sessions/<id>/learn/inputs.jsonl` qua hàng đợi async (không block vòng poll).
+- Ghi nối vào `data/history/<id>/learn/inputs.jsonl` qua hàng đợi async (không block vòng poll).
 
 **Ảnh chụp (`learn/shots/shot-<ts>.jpg`)**:
 - Dùng capture TFT window 1280×700 JPEG (như auto). Chụp: lúc bắt đầu; mỗi **6 giây** (`TFT_LEARN_SHOT_MS`); thêm 1 ảnh sau mỗi cụm input (cụm kết thúc ≥ 400ms, cách ảnh trước ≥ 2s).
-- Trần `TFT_LEARN_MAX_SHOTS=300` (~50MB/ván); vượt → xoá ảnh cũ nhất. GC ở lúc dừng + `setup-match`.
+- Trần `TFT_LEARN_MAX_SHOTS=300` (~50MB/ván); vượt → xoá ảnh cũ nhất. GC ảnh học ở lúc dừng + `setup-match` (chỉ giữ ảnh 10 ván học gần nhất; xem §7b).
 - Kèm `shots/index.jsonl` (ts, file, roundId, trigger).
 
 **State snapshot (`learn/snapshots.jsonl`)**:
@@ -120,8 +120,8 @@ TFT Quân Sư có **2 chế độ** trên cùng overlay:
 
 ### 6.5 Lưu trữ, chi phí, quyền riêng tư
 
-- Thư mục: `data/sessions/<id>/learn/{inputs.jsonl,snapshots.jsonl,shots/,shots/index.jsonl,summary.json,analysis.md,result.json}`.
-- GC: ảnh learn nằm trong session; `runMediaGc` + cap 300 ảnh/ván; giữ tối đa 100 ván theo `pruneHistory` hiện có.
+- Thư mục: `data/history/<id>/learn/{inputs.jsonl,snapshots.jsonl,shots/,shots/index.jsonl,summary.json,analysis.md,result.json}`.
+- GC: ảnh learn nằm trong `data/history` (miễn nhiễm `runMediaGc` của sessions); cap 300 ảnh/ván; giữ ảnh 10 ván học gần nhất; các file log/summary/analysis giữ theo `pruneHistory` (100 ván).
 - Chi phí vision ở chế độ Học: ~1 snapshot/5–8s → 1 ván ~20 phút ≈ 60–100 lần ≈ **$0.02–0.05** (deepseek). Có `TFT_LEARN_VISION=0` để tắt.
 - Chỉ ghi input khi TFT foreground; không clipboard; ảnh chỉ cửa sổ game.
 - Env: `TFT_LEARN_SHOT_MS` (6000), `TFT_LEARN_SNAP_MS` (5000), `TFT_LEARN_COMBAT_SNAP_MS` (8000), `TFT_LEARN_MAX_SHOTS` (300), `TFT_LEARN_VISION` (1), `TFT_PLAYBOOK` (1).
@@ -132,6 +132,13 @@ TFT Quân Sư có **2 chế độ** trên cùng overlay:
 - Test `playbook.mjs`: đọc playbook hợp lệ/lỗi/patch khác → fallback; `planAutoplay` + `advisor` dùng playbook mà không vỡ 99 test hiện có.
 - Test mode: bật Học thì dừng Auto; `autoAct` bị chặn khi Học; IPC state `mode` đúng.
 - Chạy thử thật: 1 ván học (anh chơi tay) → kiểm tra `inputs.jsonl`/`shots`/`snapshots`/`analysis.md` đọc được, rồi 1 ván Tự chơi xác nhận dùng playbook.
+
+## 7b. Chốt sau builder check (2026-12-25)
+
+1. **Cơ chế ghi input:** dùng polling tần số cao **25ms** bằng `cursorPos()` + `GetAsyncKeyState` (L/R/M/X1/X2 + phím game) làm nguồn chính — đơn giản, ổn định trong Electron main, không cần native hook/message-loop callback. Ghi chú rõ trong `summary.json` nếu không bắt được `wheel` (GetAsyncKeyState không trả delta lăn) — **không ghi wheel ở bản 1**; nếu thực tế thấy mất click ngắn thì mới nâng cấp lên `WH_MOUSE_LL`/`WH_KEYBOARD_LL` ở bản sau. Chấp nhận: click người thật thường 60–120ms nên 25ms bắt đủ.
+2. **Nơi lưu & vòng đời dữ liệu học:** chuyển toàn bộ bundle sang **`data/history/<sessionId>/learn/`** (cùng chỗ với `match.json`, sống theo `pruneHistory` 100 ván, không bị `pruneOldSessions(SESSIONS_DIR, 5 ngày)` xoá và không tính vào quota `runMediaGc` của sessions). Ảnh học có GC riêng: trần **300 ảnh/ván**; giữ ảnh của **10 ván học gần nhất**, ván cũ hơn chỉ giữ `inputs.jsonl`, `snapshots.jsonl`, `summary.json`, `analysis.md`, `result.json`. `runMediaGc` phải bỏ qua thư mục `data/history`.
+3. **`TFT_LEARN_VISION=0`:** nghĩa là **tắt hẳn vision** — chỉ ghi ảnh + input, không có `roundId`/`screenType`/vàng/máu/cấp, không auto-detect hết trận; anh dừng bằng nút/F4. Mặc định `=1` (như thiết kế chính).
+4. **Khung toạ độ chuột:** luôn ghi **pixel màn hình thật** `(x, y)`; `(nx, ny)` 0–1000 tính theo **rect cửa sổ TFT lúc đó** (`gameBounds(TFT_WINDOW_RE)`), và lưu kèm `win:{x,y,w,h}` trong mỗi event (hoặc header khi rect đổi). Nhờ vậy dời/đổi cỡ cửa sổ hay DPI khác vẫn map đúng vùng layout (shop/buyXp/reroll/board/bench/item). Không chặn/không cảnh báo cứng khi cửa sổ lệch chuẩn, chỉ log WARN `learn()` nếu rect khác 2560×1440 lần đầu.
 
 ## 8. Việc còn lại cho builder (decision của em — anh có thể bỏ qua hoặc đổi)
 
