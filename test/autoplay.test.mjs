@@ -175,3 +175,14 @@ test("smartDelayMs waits longer on passive screens and respects planning time le
   assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 5 }, 900, {}), 700);
   assert.equal(smartDelayMs({ screenType: "combat" }, 900, { TFT_AUTO_COMBAT_WAIT_MS: "9000" }), 9000);
 });
+
+import { verifyAction } from "../src/autoplay-runner.mjs";
+test("verifyAction checks whether a click changed the next state", () => {
+  const before = planning({ gold: 20, bench: [], board: [], items: ["Belt"], shop: [{ name: "A" }] });
+  assert.equal(verifyAction({ type: "buy", name: "Briar" }, before, planning({ gold: 17, bench: [{ name: "Briar" }], shop: [{ name: "B" }] })).ok, true);
+  assert.equal(verifyAction({ type: "buy", name: "Briar" }, before, before).ok, false);
+  assert.equal(verifyAction({ type: "buyXp" }, before, planning({ gold: 16 })).ok, true);
+  assert.equal(verifyAction({ type: "place", name: "Briar" }, before, planning({ board: [{ name: "Briar" }] })).ok, true);
+  assert.equal(verifyAction({ type: "equip" }, before, planning({ items: [] })).ok, true);
+  assert.equal(verifyAction({ type: "augment" }, planning({ screenType: "augment_choice", augmentsOffered: [{ name: "A" }, { name: "B" }, { name: "C" }] }), planning({ screenType: "planning", augmentsOffered: [] })).ok, true);
+});

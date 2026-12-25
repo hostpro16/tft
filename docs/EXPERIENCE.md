@@ -107,3 +107,40 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
    `node scripts/history.mjs note "Shop window 2560x1399 nên y chuẩn hoá = 897 (không phải 872)" --kind user-fix`
 3. Hết ván, user nói "setup ván mới đi": script tạo Ván #2, in "Ván trước #1: finished ... · Bài học: [Ván #1] Shop y=897". Agent nhắc user bài học đó rồi user vào trận bấm F10 — ván #2 ít lỗi hơn.
 4. Lặp lại cho #3, #4, #5, #6: `data/history/INDEX.md` + `LESSONS.md` là bộ nhớ tích luỹ; agent mới đọc là biết ngay ván trước hỏng gì và đã sửa gì.
+
+## 8. Bàn giao phiên (HANDOFF) — ĐỌC ĐẦU TIÊN sau khi compact
+
+> Trạng thái chốt ngày **2026-12-25** (trước khi anh ViAn compact phiên để vào trận thật).
+
+### Đang ở đâu
+- **Git:** `origin` = `https://github.com/hostpro16/tft.git`, branch `main`; đã push `first commit` + các commit sau (`git log --oneline -5` để xem mới nhất). Sau mỗi lần sửa code/docs: `git add -A && git commit -m "..." && git push`.
+- **App:** Electron đang chạy bản mới nhất (restart sau commit cuối); hotkey F5–F10 OK; KB **TFTSet19 · patch 19.2b** READY.
+- **History hiện có:** **#1** là lần test auto-play khi game còn ở **màn hình sảnh/lobby** (`screenType: other` ×5, **0 click**, `status: finished`, lý do “Màn hình không phải TFT quá nhiều lần liên tiếp”). ⇒ **Ván thật đầu tiên sẽ là Ván #2** khi chạy `setup-match.mjs`.
+- **Không còn marker** `data/next-match.json` (đã consume/không có). `docs/opensky/` đã xoá; tóm tắt nghiên cứu ở `docs/OPENSKY.md`.
+- **Đã có:** auto-play (place/buy/equip/buyXp/reroll/augment/scout/carousel/wait/stop), `verifyAction` (dừng sau 4 hành động vô hiệu), **token-saving** (combat chờ 6s, carousel 2.5s, other 3.5s, planning theo `timeLeftSec`, bỏ qua gọi AI nếu hash ảnh không đổi), media GC (300 ảnh/200MB/7 ngày), history + lessons, setup ván mới bằng marker, overlay thu gọn 300×126 khi auto.
+
+### Khi user nói "setup ván mới đi, tôi chuẩn bị vào trận này" (hoặc tương tự)
+1. Chạy ngay: `node scripts/setup-match.mjs` (hoặc `npm run match:new`). Output sẽ là **Ván #2**, kèm bài học (hiện chưa có bài học nào) + ván trước #1.
+2. Kiểm tra app còn chạy bản mới không: log `data/logs/app.log` dòng cuối có `TFT Quân Sư ready` gần đây + `F10 → OK`; nếu vừa sửa code thì restart app đúng cách (xem `docs/DEBUG.md` mục 4). Nếu không sửa code: **không cần restart**, app tự consume marker ở F10/F8/F6/ready-to-show.
+3. Nhắn user ngắn gọn: đã setup Ván #2, bài học cũ (nếu có), và *"vào trận, chờ tới màn planning có shop + vàng + vòng 1-2 rồi bấm ▶ Auto-play / F10"*.
+
+### Khi user vào trận thật & bấm F10 — theo dõi gì đầu tiên
+1. `git -C C:\Dev\tft status` sạch, app đúng pid, log có:
+   - `STEP | [setup] applyPreparedMatchIfAny() | áp dụng SETUP VÁN MỚI từ marker` (nếu setup trước đó),
+   - `INFO | [history] bắt đầu ghi lịch sử ván | {matchNumber, matchId, ...}`,
+   - `STEP | [auto] startAutoplay() | BẮT ĐẦU AUTO-PLAY | {...}` (chú ý log chuẩn có JSON object, không phải `[object Object]` — nếu thấy `[object Object]` là bản runner/main cũ, restart lại).
+2. Ảnh chụp phải là **`grabbedFrom: "tft-window"`, `sourceName: "TFT  "`** (không phải VS Code/Chrome/File Explorer/overlay).
+3. `parseScreen()` phải ra `screenType: "planning"`, có `roundId` (vd `1-2`), `level`, `gold`, `hp`, `shop`. Nếu ra `other` → mở ảnh `data/sessions/<id>/auto-*.jpg` mới nhất xem có phải sảnh/loading/"Đội của tôi"/màn kết thúc không (xem `docs/DEBUG.md` case study 19:03).
+4. `planAutoplay()` ra hành động (`place/buy/buyXp/augment/...`), `autoAct()` log toạ độ **norm + pixel**, `actions.jsonl` có dòng click/drag tương ứng. Lượt sau `verifyAction()` báo `có hiệu lực` hay `KHÔNG thấy hiệu lực (n/4)`.
+5. Nếu `verifyAction` fail liên tiếp: xem pixel có lệch UI thật không → sửa `data/layout.json` hoặc `src/game-layout.mjs` (nhớ toạ độ chuẩn hoá 0-1000 theo màn hình chính; window TFT thật 2560×1399 nằm trong màn hình 2560×1440); kiểm tra bằng `TFT_AUTOPLAY_DRY=1` nếu cần.
+6. Khi user sửa/chỉ dẫn hoặc tool phát hiện lỗi: ghi ngay `node scripts/history.mjs note "lỗi + cách sửa"` (tự gắn Ván # hiện tại) → `LESSONS.md`.
+7. Sau khi sửa code/docs: `npm run check` (+ `npm test` khi sửa logic thuần) → restart app nếu sửa code → báo user bấm F10 lại → `git add -A && git commit && git push`.
+
+### Điểm cần canh kỹ trong ván thật đầu tiên
+- **Toạ độ:** shop `(307/413/516/621/720, y=872)`, Mua XP `(202,840)`, Đổi lại `(202,907)`, augment `(293/512/730, y=500)`, bench 9 ô `x=230..726 y=690`, board 16 hex, item 10 ô `x=13 y=268..628` (canh từ ảnh 2560×1440; xem `docs/AUTOPLAY.md`).
+- **Thứ tự `bench`** model trả về phải trái→phải (prompt đã nhắc); nếu `place` kéo sai ô → kiểm tra `autoAct` log + ảnh.
+- **Scout:** click avatar hàng kế tiếp → chụp/đọc → click lại avatar để về; nếu kẹt màn scout, planner trả `leaveScout` (click avatar vừa xem hoặc Space).
+- **Carousel:** vision `locateCarouselPick` chọn tâm tướng ưu tiên rồi click; không thấy thì chờ.
+- **Token:** khi plan `wait` sẽ `sleep` thông minh (combat 6s, other 3.5s, planning theo `timeLeftSec`) và bỏ qua gọi AI nếu ảnh hash không đổi; log `tokenSaving()` cuối phiên tổng kết `gọi AI X lần, bỏ qua Y lần` — dùng số này báo user khi cần.
+- **Không commit** log/session/history/ảnh runtime (đã có `.gitignore`); chỉ commit code + docs + `data/kb` + `docs/assets/ref`.
+

@@ -44,7 +44,7 @@ function fileHash(file) {
 export async function runAutoplayLoop(ctx) {
   const { signal, isCurrent, kb, capture, analyze, locateAugment, act, onProgress, onEvent, log } = ctx;
   const sleep = ctx.sleep || defaultSleep;
-  const memory = { otherStreak: 0, placements: {}, lastScoutAt: 0, nextOpponent: 0 };
+  const memory = { otherStreak: 0, placements: {}, lastScoutAt: 0, nextOpponent: 0, pending: null, prevState: null, failedStreak: 0 };
   const startedAt = Date.now();
   const MAX_MS = Number(process.env.TFT_AUTOPLAY_MAX_MS || 45 * 60 * 1000);
   let iterations = 0;
@@ -95,6 +95,24 @@ export async function runAutoplayLoop(ctx) {
         return { stopped: false, reason: "aborted", iterations };
       }
 
+      if (memory.pending && memory.prevState) {
+        const check = verifyAction(memory.pending, memory.prevState, state);
+        if (check.ok) {
+          memory.failedStreak = 0;
+          log.ok(tag, "verifyAction()", `${memory.pending.type} ${memory.pending.name || ""} có hiệu lực: ${check.detail}`, { action: memory.pending, detail: check.detail });
+        } else {
+          memory.failedStreak++;
+          log.warn(tag, "verifyAction()", `${memory.pending.type} ${memory.pending.name || ""} KHÔNG thấy hiệu lực (${memory.failedStreak}/4): ${check.detail}`, { action: memory.pending, before: memory.prevState, after: state });
+          if (memory.failedStreak >= 4) {
+            const reason = `${memory.failedStreak} hành động liên tiếp không có hiệu lực — dừng để anh kiểm tra toạ độ/log`;
+            log.warn(tag, "verifyAction()", "DỪNG auto: " + reason);
+            onEvent?.({ type: "autoplay-end", reason });
+            return { stopped: true, reason, iterations };
+          }
+        }
+        memory.pending = null;
+      }
+      memory.prevState = state;
       memory.otherStreak = state.screenType === "other" ? (memory.otherStreak || 0) + 1 : 0;
       if (state.scoutedPlayer) memory.lastScoutAt = Date.now();
 
@@ -149,6 +167,7 @@ export async function runAutoplayLoop(ctx) {
           return { stopped: false, reason: "aborted", iterations };
         }
         if (res?.placement?.name != null) memory.placements[normName(res.placement.name)] = res.placement.boardSlot;
+        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "carousel"].includes(action.type) && !memory.pending) memory.pending = { ...action };
         if (action.type === "scout") {
           memory.lastScoutAt = Date.now();
           memory.nextOpponent = ((action.opponentIndex ?? 0) + 1) % 8;
@@ -175,4 +194,33 @@ export async function runAutoplayLoop(ctx) {
   } finally {
     log.info("auto", "tokenSaving()", `tổng kết token: gọi AI ${aiCalls} lần, bỏ qua ${skippedAi} lần nhờ ảnh không đổi`, { aiCalls, skippedAi, iterations });
   }
+}
+
+
+/** Did the action we just tried actually change the next parsed state? */
+export function verifyAction(action, before, after) {
+  if (!action || !before || !after) return { ok: true, detail: "không đủ dữ liệu để so" };
+  const shopNames = (s) => (s?.shop || []).map((u) => u.name).join("|");
+  const len = (s, k) => (s?.[k] || []).length;
+  if (action.type === "buy")
+    return len(after, "bench") > len(before, "bench") || (Number.isFinite(after.gold) && Number.isFinite(before.gold) && after.gold < before.gold) || shopNames(after) !== shopNames(before)
+      ? { ok: true, detail: "gold/bench/shop đã đổi" } : { ok: false, detail: "gold, bench và shop không đổi" };
+  if (action.type === "buyXp")
+    return (Number.isFinite(after.gold) && Number.isFinite(before.gold) && after.gold <= before.gold - 3) || (after.level ?? 0) > (before.level ?? 0)
+      ? { ok: true, detail: "gold giảm hoặc level tăng" } : { ok: false, detail: "gold/level không đổi" };
+  if (action.type === "reroll")
+    return (Number.isFinite(after.gold) && Number.isFinite(before.gold) && after.gold <= before.gold - 1) || shopNames(after) !== shopNames(before)
+      ? { ok: true, detail: "gold giảm hoặc shop đổi" } : { ok: false, detail: "gold và shop không đổi" };
+  if (action.type === "augment")
+    return len(after, "augmentsOffered") < len(before, "augmentsOffered") || (after.screenType && after.screenType !== "augment_choice")
+      ? { ok: true, detail: "đã rời màn chọn augment" } : { ok: false, detail: "vẫn còn 3 augment" };
+  if (action.type === "place")
+    return len(after, "board") > len(before, "board") || len(after, "bench") < len(before, "bench")
+      ? { ok: true, detail: "board tăng hoặc bench giảm" } : { ok: false, detail: "board và bench không đổi" };
+  if (action.type === "equip")
+    return len(after, "items") < len(before, "items") ? { ok: true, detail: "đồ đã gắn" } : { ok: false, detail: "items không giảm" };
+  if (action.type === "carousel")
+    return after.screenType !== "carousel" || len(after, "board") > len(before, "board") || len(after, "bench") > len(before, "bench")
+      ? { ok: true, detail: "đã chọn/rời carousel" } : { ok: false, detail: "vẫn ở carousel" };
+  return { ok: true, detail: "không cần kiểm tra" };
 }

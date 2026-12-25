@@ -48,3 +48,5 @@
 - ✅ 2026-12-25: **Overlay nhỏ gọn**: mặc định 340px, tự thu ~300×126px khi auto-play, nút ▾ mở rộng; nút thủ công gom vào mục "Thủ công" ẩn.
 - ✅ 2026-12-25: **Điều khiển chuẩn**: regex tên game phân biệt hoa/thường (bỏ overlay `TFT Quân Sư` & `tft - File Explorer`), bỏ qua cửa sổ minimize, quy đổi toạ độ model theo rect cửa sổ game thật, ưu tiên toạ độ augment đã canh, verifyAction dừng sau 4 hành động vô hiệu liên tiếp.
 - ✅ 2026-12-25: **Debug bằng log là bắt buộc**: agent đọc `docs/DEBUG.md` trước khi sửa; log `app.log` + `actions.jsonl` + ảnh `auto-*.jpg`; chạy thật > test giả (`TFT_AUTOPLAY_DRY=1` để thử không click).
+- ✅ 2026-12-25: **Tiết kiệm token**: không gọi vision liên tục — giãn nhịp theo màn hình (`smartDelayMs`: combat 6000ms, carousel 2500ms, other 3500ms, planning theo `timeLeftSec`), bỏ qua gọi AI nếu ảnh hash không đổi ở màn thụ động; env `TFT_AUTO_COMBAT_WAIT_MS`, `TFT_AUTO_CAROUSEL_WAIT_MS`, `TFT_AUTO_OTHER_WAIT_MS`.
+- ✅ 2026-12-25: **Git**: `origin` = https://github.com/hostpro16/tft.git, branch `main`; commit + push sau mỗi thay đổi code/docs; `.gitignore` loại log/session/history/secret.
