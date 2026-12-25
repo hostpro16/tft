@@ -12,3 +12,5 @@ data/layout.json
 *.local
 dist/
 out/
+
+data/tmpcrops/
