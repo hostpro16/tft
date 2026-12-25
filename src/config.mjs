@@ -45,8 +45,10 @@ export const OPENCODE = Object.freeze({
 
 // OpenRouter fallback models (used only if OpenCode CLI models fail: 429 free limit / timeout).
 // The key comes from the environment (OPENROUTER_API_KEY); no key needed from the user.
+// Default changed 2026-12-25: deepseek/deepseek-v4.1-flash-1214 via OpenRouter (~1.5s, ~$0.0003/parse, reads VN items well);
+// reasoning is disabled in openrouter.mjs unless TFT_OPENROUTER_REASONING=1. Fallback: gemini-3.1-flash-lite.
 export const OPENROUTER = Object.freeze({
-  models: (process.env.TFT_OPENROUTER_MODELS || "google/gemini-3.1-flash-lite,google/gemini-3.5-flash-lite")
+  models: (process.env.TFT_OPENROUTER_MODELS || "deepseek/deepseek-v4.1-flash-1214,google/gemini-3.1-flash-lite")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),

@@ -60,3 +60,10 @@
 - ✅ **Augment**: khớp VN↔EN qua KB `nameVi` + token overlap; fallback chọn thẻ #1 khi không khớp; chờ 2.5s + skip AI nếu ảnh không đổi.
 - ✅ **Carousel**: prompt phân biệt rõ; click `locateCarouselPick` được lặp lại mỗi vòng nếu chưa nhặt được (không tính vào failedStreak).
 - ✅ **Bố cục**: `itemSlots` (x=15, y=271+49i) và `benchSlots` (x=224+60i) đo lại từ ảnh 1280×700 thật. Board hex & ưu tiên ô trống: TODO.
+
+
+## E. Đổi model vision OpenRouter (2026-12-25 20:10)
+
+- ✅ **OpenRouter mặc định: `deepseek/deepseek-v4.1-flash-1214`**, fallback `google/gemini-3.1-flash-lite`. Lý do: rẻ hơn (~$0.0003/lần), đọc cột đồ tiếng Việt tốt (test ảnh thật: đủ 9 món, lv/vàng/máu/board/bench đúng), ~1.5–4.6s.
+- ✅ **Tắt reasoning khi gọi OpenRouter** (`reasoning: { enabled: false }` trong `openrouter.mjs`, env `TFT_OPENROUTER_REASONING=1` để bật lại) — vì model reasoning tiêu hết `max_tokens` vào phần suy nghĩ ẩn → `content` rỗng. Đã test cả deepseek lẫn gemini đều nhận tham số này (200 OK).
+- ⚠️ OpenCode CLI free/deploy hiện không ổn định (timeout 30s / 429 free limit) → chỉ là fallback; `GEMINI_API_KEY` cũ 403. OpenRouter key vẫn gọi được paid model (test 200).

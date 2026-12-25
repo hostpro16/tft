@@ -54,3 +54,10 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
 - Game nên để **Borderless / Windowed** để overlay Electron nằm đè lên được (fullscreen exclusive có thể làm overlay biến mất hoặc ảnh chụp bị đen).
 - `npm install` có thể thiếu binary Electron → chạy `node node_modules/electron/install.js` (đã tải bù, `node_modules/electron/dist/electron.exe` tồn tại).
 - Đã smoke test: `node scripts/smoke-electron.mjs` → exit 0, log `[smoke] renderer loaded; kb=19.2b`.
+
+
+## Vision OpenRouter mặc định (20:10)
+
+- Model: `deepseek/deepseek-v4.1-flash-1214` (fallback `google/gemini-3.1-flash-lite`), tắt reasoning mặc định (`TFT_OPENROUTER_REASONING=1` để bật lại).
+- Chi phí đo được: ~$0.00028/lần đọc ảnh; ~1.5–4.6s/lần.
+- OpenCode CLI (`deploy/deepseek-v4.1-flash-1214` timeout 30s; `opencode/*-free` 429) và `GEMINI_API_KEY` (403) hiện không dùng được — chỉ còn OpenRouter.

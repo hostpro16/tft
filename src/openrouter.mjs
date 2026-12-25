@@ -6,6 +6,11 @@ import { log } from "./logger.mjs";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
+// Reasoning models (e.g. deepseek/deepseek-v4.1-flash-1214) burn the whole max_tokens on hidden reasoning
+// and return empty content -> ask OpenRouter to turn reasoning off for fast JSON vision answers.
+// Set TFT_OPENROUTER_REASONING=1 to keep model reasoning.
+const reasoningOff = () => process.env.TFT_OPENROUTER_REASONING !== "1";
+
 export function openRouterKey() {
   return process.env.OPENROUTER_API_KEY || null;
 }
@@ -47,6 +52,7 @@ export async function openRouterChat({ model, prompt, imagePath = null, maxToken
         model,
         temperature,
         max_tokens: maxTokens,
+        ...(reasoningOff() ? { reasoning: { enabled: false } } : {}),
         messages: [{ role: "user", content }],
       }),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
