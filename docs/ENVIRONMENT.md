@@ -69,3 +69,21 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
 - `TFT_LEARN_VISION` (mặc định 1; `0` = tắt hẳn vision, chỉ ảnh+input, không tự dừng).
 - `TFT_PLAYBOOK` (mặc định 1; `0` = tắt đọc playbook); `TFT_PLAYBOOK_DIR` (mặc định `data/playbook`).
 - Chi phí vision khi Học: ~1 snapshot/5–8s → ~$0.02–0.05/ván 20 phút (deepseek).
+
+## Chi phí & ảnh thực tế mỗi ván (số liệu Ván #2 & #4, 2026-12-25)
+
+| Chỉ số | 🎓 Học chơi — Ván #4 (37 phút, full trận) | ▶ Tự chơi — Ván #2 (7 phút, dừng sớm) |
+|---|---|---|
+| Ảnh chụp game | **423** `shot-*` (6s/lần + sau cụm thao tác) | **73** (72 `auto-*` + 1 `scout-*` = 1 ảnh/lượt vision) |
+| Ảnh gửi vision | 307 `learn-*` snapshot + ~254 crop cột đồ | 73 ảnh (kèm 73 lượt) |
+| Ảnh giữ trên đĩa | **301 ảnh = 51.6 MB** (trần 300/ván) + 10 ảnh sessions 1.5 MB | 10 ảnh = 1.7 MB (GC 10 ảnh/session) |
+| Lượt gọi AI có usage | 534 (334 `parseScreen` + 254 `readItemColumn`) | 73 (74 parseScreen + 1 parseScout) |
+| **Token** | **714,185** (prompt 659,605 + completion 54,580) | **144,208** (prompt 127,888 + completion 16,320) |
+| **Chi phí** | **~$0.043** (deepseek-v4.1-flash) | **~$0.057** (gemini-3.1-flash-lite) |
+| Bình quân | ~1,337 tok/lượt · ~19,300 tok/phút · ~$0.0012/phút | ~1,975 tok/lượt · ~20,600 tok/phút · ~$0.0008/lượt |
+
+- **Ước tính ván trung bình:** Học chơi 35–40 phút ≈ **600–750 ảnh tạo ra** (giữ tối đa 300 ảnh ~50 MB), **~700k token**, **~$0.04/ván**; Tự chơi 25–35 phút ≈ **150–300 ảnh**, **~300–600k token**, **~$0.12–0.23/ván** (tùy số lượt gọi; ảnh không đổi được bỏ qua nhờ token-saving).
+- **Nơi lưu ảnh:**
+  - Học chơi (giữ lâu): `data/history/<sessionId>/learn/shots/shot-*.jpg` — trần 300 ảnh/ván, chỉ giữ ảnh **10 ván học gần nhất**; kèm `shots/index.jsonl`, `snapshots.jsonl`, `inputs.jsonl`, `summary.json`, `analysis.md`, `result.json`.
+  - Vision tạm (bị GC): `data/sessions/<sessionId>/` — `learn-*.jpg` (Học), `auto-*.jpg`, `scout-*.jpg` (Tự chơi); media GC giữ 10 ảnh/session, trần 300 ảnh / 200 MB / 7 ngày.
+  - Token & cost từng lượt: `data/logs/app.log` (dòng `usage: {prompt_tokens, completion_tokens, total_tokens, cost}`).

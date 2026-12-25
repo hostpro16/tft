@@ -185,3 +185,13 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - Tool đã vá sau ván: `scripts/analyze-learn.mjs` import HISTORY_DIR + recompute metrics; `toLayoutNorm()` trong `src/learn-recorder.mjs` (window→layout); `src/main.mjs` race stopLearn; `history.mjs result` finalize match. Test 124/124 pass.
 
 - **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.
+
+## Tổng kết phiên 2026-12-25 + kế hoạch mai (Học chơi tiếp)
+
+- **Ván #4 (Học chơi, anh ViAn tự đánh): HẠNG 1** — kết thúc 6-2 còn 24 máu, 37 phút; hướng **Cổ Điển · Jhin** nhờ lõi **Bừa Bộn (Cluttered Mind)** lấp bench 9/9 +3 XP/vòng + tướng Cổ Điển đầu game → chốt Cổ Điển; Fast 8 @ 4-1, lv9 @ 5-5; tranh Thresh với nhà Cổ Điển khác → giữ tiền đợi họ bị loại (pool 4-cost sạch) rồi mới roll.
+- **Kiến thức đã lưu:** **20 bài học** trong `data/history/LESSONS.md`; playbook `data/playbook/index.json` có 2 comp: `431004` Classical · Thresh (Fast 8) và `431022` Trickshot · Draven · Kai'Sa; chi tiết `docs/OBSERVED-PLAY.md` (Ván #4 + thao tác PvE).
+- **Rule auto-play mới:** nhặt orb/đồ quái rơi (xanh dương/xám) trước tiên; **rương trên hàng chờ** → `sellBench` kéo bench→shop để mở rương; prompt vision ghi "Rương" vào bench. (TODO: màn chọn vật phẩm sau khi mở rương chưa tự động — cần ảnh thật.)
+- **Tool đã vá trong phiên:** `toLayoutNorm()` quy đổi toạ độ window→layout; `classifyInputPoint()` chỉ tính thẻ augment khi `augment_choice`; `analyze-learn.mjs` recompute metrics; race `stopLearn` (learnMaybeShot/Snapshot); `history.mjs result` finalizeMatch; auto `sellBench`. **Test 128/128 pass**, `npm run check` OK.
+- **Chi phí/ảnh (số thật):** Học chơi Ván #4 ~730 ảnh tạo ra (giữ 301 ảnh/51.6 MB), 534 lượt AI, 714k token, ~$0.043; Tự chơi Ván #2: 73 ảnh, 144k token, ~$0.057 (chi tiết `docs/ENVIRONMENT.md`).
+- **Mai làm gì:** khi anh ViAn vào trận mới → `node scripts/setup-match.mjs` (Ván #5) → bấm **🎓 Học chơi (F4)** → em canh log `learn()` (`docs/DEBUG.md` §3c) → hết trận anh báo hạng → `node scripts/history.mjs result <sessionId> <hạng>` → `node scripts/analyze-learn.mjs <sessionId>` → đọc `analysis.md` + ảnh → ghi lessons + cập nhật playbook (top 4+).
+- **App hiện tại:** Electron pid **26824** (bản mới nhất, F4/F10 OK). Không có marker `data/next-match.json`; ván kế tiếp = **Ván #5**.

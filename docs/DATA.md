@@ -99,3 +99,11 @@ Trích từ code web (`main-C7guarc1.js`): comp bị coi là situational (ẩn m
 - Tự phát hiện set/patch mới: đọc `latest_cluster_id` (`tft_set`) → lookups/tables theo `tft_set` (lookup viết theo set hiện tại, từ `latest_cluster_id`).
 - Patch mới: `games?days=3` → lấy patch nhiều game nhất trong ngày gần nhất.
 - Tên comp: ghép từ `name` (trait trước, unit sau) + `levelling` → ví dụ "Juggernaut Ashe · lvl 6". Nếu `proComps` có title thì dùng title làm phụ.
+
+## 7. Ảnh & token runtime (2026-12-25)
+
+- **Ảnh Học chơi (giữ lâu):** `data/history/<sessionId>/learn/shots/shot-*.jpg` — Ván #4: 301 ảnh / 51.6 MB; trần 300 ảnh/ván, prune chỉ giữ ảnh 10 ván học gần nhất (`pruneLearnShots`); metadata `shots/index.jsonl`.
+- **Ảnh vision tạm:** `data/sessions/<sessionId>/learn-*.jpg` (snapshot Học), `auto-*.jpg`, `scout-*.jpg` (Tự chơi) — media GC 10 ảnh/session, 300 ảnh / 200 MB / 7 ngày.
+- **Dữ liệu học khác:** `data/history/<id>/learn/{meta.json,inputs.jsonl,snapshots.jsonl,summary.json,analysis.md,result.json}`.
+- **Token/cost:** đọc từ `data/logs/app.log` dòng `usage` (model, prompt_tokens, completion_tokens, total_tokens, cost).
+- **Số liệu thật:** Ván #4 Học chơi 37 phút — 423 ảnh shot + 307 ảnh snapshot + ~254 crop đồ; 534 lượt AI; 714,185 token; $0.043. Ván #2 Tự chơi 7 phút — 73 ảnh/lượt; 144,208 token; $0.0565. Chi tiết bảng: `docs/ENVIRONMENT.md` mục "Chi phí & ảnh thực tế".

@@ -186,3 +186,13 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 ## Bổ sung rule: nhặt đồ quái & mở rương (2026-12-25)
 
 - Auto-play: orb/đồ quái rơi (xanh dương/xám) → `move` nhặt ngay; **rương trên hàng chờ** → `sellBench` kéo bench→shop để mở rương lấy đồ. `isChestName()` + `sellBench` trong `autoplay-plan.mjs`/`main.mjs`/`autoplay-runner.mjs`; prompt `prompts.mjs` ghi "Rương" vào bench. Test 128/128 pass. TODO: màn chọn vật phẩm sau khi mở rương cần ảnh thật để canh.
+
+## Bàn giao mai 26/12 — Học chơi tiếp (sau phiên 25/12)
+
+- **Trạng thái:** Ván #4 đã `finished` — **HẠNG 1** (Cổ Điển · Jhin, 6-2 còn 24 máu). **20 bài học** trong `data/history/LESSONS.md`. Playbook: `431004` Classical · Thresh + `431022` Trickshot · Draven · Kai'Sa. Ván kế tiếp = **Ván #5** (chưa có marker `data/next-match.json`).
+- **App đang chạy:** Electron main pid **26824** (F4/F10 OK, KB 19.2b). Nếu sửa code phải restart đúng cách (kill main pid chứa `C:\Dev\tft` không có `--type=`; `Start-Process electron.exe 'C:\Dev\tft'`).
+- **Mai vào trận mới:** khi anh ViAn nói chuẩn bị vào trận → chạy `node scripts/setup-match.mjs "Chuẩn bị Ván #5"` → nhắc anh bấm **🎓 Học chơi (F4)** (hoặc ▶ Tự chơi F10). Khi anh nhắn "đang học": lọc `data/logs/app.log` tag `learn()` + checklist `docs/DEBUG.md` §3c (input 25ms chỉ ghi khi TFT foreground; snapshots 5s/8s; ảnh 6s + sau cụm thao tác).
+- **Sau trận học:** `node scripts/history.mjs result <sessionId> <hạng>` (tự finalizeMatch) → `node scripts/analyze-learn.mjs <sessionId> --placement <hạng>` → đọc `data/history/<id>/learn/analysis.md` + đối chiếu ảnh (vision có thể đọc nhầm vòng/board) → `history.mjs note` + cập nhật `data/playbook/index.json` & `PLAYBOOK.md` (top 4+).
+- **Kiến thức mới cần nhớ:** chi phí/ảnh mỗi ván ở `docs/ENVIRONMENT.md` (Học chơi ~730 ảnh tạo ra/giữ 300 ảnh ~50 MB, ~714k token, ~$0.04; Tự chơi ~1 ảnh/lượt); rương trên bench → auto `sellBench` kéo bench→shop (test 128/128); PvE actions chi tiết trong `docs/OBSERVED-PLAY.md`; tool fixes `toLayoutNorm`, `classifyInputPoint`, `analyze-learn` recompute, race `stopLearn`, `history result` finalizeMatch.
+- **TODO còn mở:** màn chọn vật phẩm sau khi mở rương (cần ảnh thật); auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build carry; giảm vision noise (round sai 6-2→5-7, board ảo, 2★/3★ luôn 0); ghi bánh xe cuộn cho Học chơi (v2).
+- **Git:** origin `https://github.com/hostpro16/tft.git`, branch `main`; phiên hôm nay đã push tới commit `df8da55` (docs mới sẽ ở commit kế tiếp). Nhớ không commit `data/kb/*` đang thay đổi runtime, log/session/history/secret.
