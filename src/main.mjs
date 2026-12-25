@@ -4,12 +4,12 @@ import { app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, M
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { KB_DIR, SESSIONS_DIR, OPENCODE, HOTKEYS } from "./config.mjs";
+import { ROOT, KB_DIR, SESSIONS_DIR, OPENCODE, HOTKEYS } from "./config.mjs";
 import { loadKb, kbExists } from "./kb.mjs";
 import { analyze as runAdvisor, normalizeState, recordScoutPlayer } from "./advisor.mjs";
 import { newSession, saveSession, pruneOldSessions } from "./session.mjs";
 import { diffKb } from "./kbdiff.mjs";
-import { parseScreen, parseScout, narrate, routeInfo, locateAugments, locateCarouselPick, locateEquip } from "./vision.mjs";
+import { parseScreen, parseScout, narrate, routeInfo, locateAugments, locateCarouselPick, locateEquip, readItemColumn } from "./vision.mjs";
 import { sleep } from "./opencode.mjs";
 import { log, traced } from "./logger.mjs";
 import { createRunGuard } from "./run-guard.mjs";
@@ -20,7 +20,7 @@ import { runMediaGc } from "./media-gc.mjs";
 import { startMatch, recordEvent, finalizeMatch, nextMatchNumber, listMatches, countLessons, pruneHistory, maxRoundId, HISTORY_DIR } from "./history.mjs";
 import { consumePreparedMatch, readPreparedMatch } from "./match-setup.mjs";
 import { runAutoplayLoop } from "./autoplay-runner.mjs";
-import { detectItemSlotsFromBitmap, mergeItemsWithSlots } from "./item-detect.mjs";
+import { detectItemSlotsFromBitmap, mergeItemsWithSlots, itemsFromSlotMap } from "./item-detect.mjs";
 import * as input from "./input-win.mjs";
 import { inputAllowed, scaleGrid, validateClick, validateDrag, validateKey, gameTitleOk } from "./action-safety.mjs";
 
@@ -647,11 +647,11 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
   };
   if (action.type === "buy") {
     const p = await doClick(shopSlot(layout, action.shopIndex), { button: "left", count: 1 }, action.reason);
-    return { ok: true, detail: `mua ${action.name} tại (${p.x},${p.y})`, delayMs: 260 };
+    return { ok: true, detail: `mua ${action.name} tại (${p.x},${p.y})`, delayMs: 170 };
   }
   if (action.type === "buyXp") {
     const p = await doClick(layout.buyXp, { button: "left", count: 1 }, action.reason);
-    return { ok: true, detail: `Mua XP tại (${p.x},${p.y})`, delayMs: 300 };
+    return { ok: true, detail: `Mua XP tại (${p.x},${p.y})`, delayMs: 160 };
   }
   if (action.type === "reroll") {
     const p = await doClick(layout.reroll, { button: "left", count: 1 }, action.reason);
@@ -662,7 +662,7 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     const fromModel = !Number.isFinite(calibrated.x) || !Number.isFinite(calibrated.y);
     const norm = fromModel ? { x: action.x, y: action.y } : calibrated;
     const p = await doClick(norm, { button: "left", count: 1 }, action.reason, { fromModel });
-    return { ok: true, detail: `chọn augment ${action.name} tại (${p.x},${p.y})`, delayMs: 700 };
+    return { ok: true, detail: `chọn augment ${action.name} tại (${p.x},${p.y})`, delayMs: 450 };
   }
   const doDrag = async (fromNorm, toNorm, why) => {
     if (!autoplayActive || signal?.aborted) throw cancelError();
@@ -685,13 +685,19 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     const from = benchSlot(layout, action.benchIndex);
     const to = boardSlot(layout, action.boardSlot);
     const p = await doDrag(from, to, action.reason);
-    return { ok: true, detail: `kéo ${action.name} bench#${action.benchIndex + 1} → board#${action.boardSlot + 1} (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 520, placement: { name: action.name, boardSlot: action.boardSlot } };
+    return { ok: true, detail: `kéo ${action.name} bench#${action.benchIndex + 1} → board#${action.boardSlot + 1} (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 380, placement: { name: action.name, boardSlot: action.boardSlot } };
+  }
+  if (action.type === "moveUnit") {
+    const from = boardSlot(layout, action.fromSlot);
+    const to = boardSlot(layout, action.toSlot);
+    const p = await doDrag(from, to, action.reason);
+    return { ok: true, detail: `xếp lại ${action.name}: board#${action.fromSlot + 1} → board#${action.toSlot + 1} (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 380, placement: { name: action.name, boardSlot: action.toSlot } };
   }
   if (action.type === "equip") {
     const from = itemSlot(layout, action.itemSlot);
     const to = boardSlot(layout, action.boardSlot);
     const p = await doDrag(from, to, action.reason);
-    return { ok: true, detail: `đeo "${action.itemName || "đồ"}" cho ${action.targetName} (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 620 };
+    return { ok: true, detail: `đeo "${action.itemName || "đồ"}" cho ${action.targetName} (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 420 };
   }
   if (action.type === "carousel") {
     let pick = null;
@@ -708,7 +714,7 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     }
     if (!pick) return { ok: false, detail: "chưa thấy điểm chọn carousel — chờ vòng sau", delayMs: 900 };
     const p = await doClick({ x: pick.x, y: pick.y }, { button: "left", count: 1 }, action.reason, { fromModel: true });
-    return { ok: true, detail: `carousel: click ${pick.name || "unit"} tại (${p.x},${p.y})`, delayMs: 900 };
+    return { ok: true, detail: `carousel: click ${pick.name || "unit"} tại (${p.x},${p.y})`, delayMs: 650 };
   }
   if (action.type === "scout") {
     const href = opponentAvatar(layout, action.opponentIndex);
@@ -758,11 +764,11 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     const from = itemSlot(layout, action.itemSlotA ?? 0);
     const to = itemSlot(layout, action.itemSlotB ?? 1);
     const p = await doDrag(from, to, action.reason);
-    return { ok: true, detail: `ghép đồ "${action.itemName || "?"}" + "${action.otherItemName || "?"}" (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 480 };
+    return { ok: true, detail: `ghép đồ "${action.itemName || "?"}" + "${action.otherItemName || "?"}" (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 340 };
   }
   if (action.type === "move") {
     const p = await doClick({ x: action.x, y: action.y }, { button: "right", count: 1 }, action.reason, { fromModel: true });
-    return { ok: true, detail: `linh thú → (${p.x},${p.y}) nhặt orb/đồ`, delayMs: 500 };
+    return { ok: true, detail: `linh thú → (${p.x},${p.y}) nhặt orb/đồ`, delayMs: 320 };
   }
   if (action.type === "equipLocated") {
     // optional model-located drag (kept for future tuning)
@@ -791,17 +797,50 @@ async function autoAnalyze(shot, { signal, step }) {
   if (res.sessionId) session.opencodeSessionId = res.sessionId;
   if (res.error || !res.state) throw new Error("Đọc ảnh lỗi: " + (res.error || "không có JSON"));
   const state = normalizeState(res.state);
-  // Vision often returns items: [] even when the left item column is full → count bright item icons from pixels.
+  // Vision often returns items: [] even when the left item column is full → count bright item icons from pixels,
+  // then read the item names from a zoomed crop of the item column (deepseek reads the crop reliably).
   try {
     const img = nativeImage.createFromPath(shot);
     const size = img.getSize();
     if (size.width > 0 && size.height > 0) {
       const slots = detectItemSlotsFromBitmap(img.getBitmap(), size.width, size.height, layout.itemSlots);
-      const occupied = slots.filter((s) => s.occupied).length;
+      const occupiedIdx = slots.filter((s) => s.occupied).map((s) => s.index);
       const before = state.items.length;
-      state.items = mergeItemsWithSlots(state.items, occupied);
+      const mustRead = occupiedIdx.length > 0 && (before < occupiedIdx.length || state.items.some((n) => !n || n === "?"));
+      if (mustRead && !signal?.aborted && kb) {
+        try {
+          const crop = img.crop({ x: 0, y: Math.round(size.height * 0.245), width: Math.round(size.width * 0.05), height: Math.round(size.height * 0.515) });
+          const cs = crop.getSize();
+          const big = crop.resize({ width: Math.max(1, Math.round(cs.width * 4)), height: Math.max(1, Math.round(cs.height * 4)), quality: "best" });
+          const cropDir = path.join(ROOT, "data", "tmpcrops");
+          await fs.mkdir(cropDir, { recursive: true });
+          const cropPath = path.join(cropDir, `items-${Date.now()}.jpg`);
+          await fs.writeFile(cropPath, big.toJPEG(88));
+          const rr = await readItemColumn({ imagePath: cropPath, occupied: occupiedIdx, signal });
+          if (rr.cancelled || signal?.aborted) throw cancelError();
+          if (rr.slots && Object.keys(rr.slots).length) {
+            const resolved = {};
+            for (const [idx, raw] of Object.entries(rr.slots)) {
+              const found = kb.findItem ? kb.findItem(raw) : null;
+              if (found) resolved[idx] = found.nameVi || found.name;
+            }
+            const named = Object.keys(resolved).length;
+            state.items = itemsFromSlotMap(resolved, occupiedIdx);
+            log.ok("itemRead()", "đọc tên đồ từ crop cột đồ", { occupied: occupiedIdx, read: rr.slots, names: state.items, named, ms: rr.ms, model: rr.model, cost: rr.cost });
+          } else {
+            state.items = mergeItemsWithSlots(state.items, occupiedIdx.length);
+            log.warn("itemRead()", "crop không đọc được tên đồ — dùng placeholder", { occupied: occupiedIdx, err: rr.error || null });
+          }
+        } catch (e) {
+          if (e?.cancelled || signal?.aborted) throw cancelError();
+          state.items = mergeItemsWithSlots(state.items, occupiedIdx.length);
+          log.warn("itemRead()", "đọc crop cột đồ lỗi — dùng placeholder: " + (e?.message || e));
+        }
+      } else {
+        state.items = mergeItemsWithSlots(state.items, occupiedIdx.length);
+      }
       if (state.items.length !== before) {
-        log.warn("itemDetect()", "vision bỏ sót đồ — bổ sung theo pixel cột đồ", { occupied, visionItems: before, merged: state.items.length, slots: slots.map((s) => (s.occupied ? "1" : "0") + ":" + s.lum).join(" ") });
+        log.warn("itemDetect()", "vision bỏ sót đồ — bổ sung theo cột đồ", { occupied: occupiedIdx.length, visionItems: before, merged: state.items.length, slots: slots.map((s) => (s.occupied ? "1" : "0") + ":" + s.lum).join(" ") });
       }
     }
   } catch (e) {

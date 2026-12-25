@@ -153,3 +153,11 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - Đã vá ngay sau Ván #2 (test 24/24 pass): pixel-detect cột đồ, combine+equip, orb guard, augment nameVi/fallback/skip-AI, carousel prompt+retry, re-measure itemSlots/benchSlots.
 - **Việc cần canh trong Ván #3:** `itemDetect()` xuất hiện đúng lúc cột đồ có icon; `combine` → `equipLocated` chạy thật & verify;`carousel` không bị đọc thành combat; `orbGuard()` chặn orb ảo; `augment` khớp "Quà Sinh Nhật" → index 0 và click được.
 - Còn TODO: bán tướng khi bench đầy, board 28 hex + ưu tiên ô trống từ ảnh, verify ảnh sau place/equip, KB thiếu Corki, 28-32 ảnh/phiên (media GC hiện giữ 10 ảnh/phiên nên khó soi lại).
+
+
+## Học từ Ván #3 (quan sát anh ViAn chơi tay, 2026-12-25)
+
+- Chi tiết: `docs/OBSERVED-PLAY.md`. Kết quả hạng 8 ở 5-1 (−44 LP, Vàng II), comp Trickshot · Draven · Kai'Sa lvl 7.
+- Đã ghi 5 bài học vào `data/history/LESSONS.md` (kind observed-play) và finalize Ván #3.
+- Auto đã áp: item crop-read, combine → equip → buy → place → moveUnit (tank trên / carry góc) → buyXp (batch) → reroll không chờ 50 vàng, tempo nhanh (planning 300–1200ms, combat 3000ms).
+- TODO học tiếp: ưu tiên component theo build trong carousel/chọn đồ; auto-sell tướng rác khi bench đầy; ưu tiên lắp đồ đúng carry theo `unitItems` của comp.

@@ -12,14 +12,15 @@ const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Adaptive wait per screen type — fewer vision calls = fewer tokens. Env-tunable. */
 export function smartDelayMs(state, actionMs = 900, env = process.env) {
   const st = state?.screenType || "other";
-  if (st === "combat") return Math.max(1500, Number(env.TFT_AUTO_COMBAT_WAIT_MS) || 6000);
-  if (st === "carousel") return Math.max(1000, Number(env.TFT_AUTO_CAROUSEL_WAIT_MS) || 2500);
-  if (st === "other") return Math.max(1500, Number(env.TFT_AUTO_OTHER_WAIT_MS) || 3500);
+  if (st === "combat") return Math.max(1200, Number(env.TFT_AUTO_COMBAT_WAIT_MS) || 3000);
+  if (st === "carousel") return Math.max(800, Number(env.TFT_AUTO_CAROUSEL_WAIT_MS) || 1500);
+  if (st === "other") return Math.max(800, Number(env.TFT_AUTO_OTHER_WAIT_MS) || 2000);
   if (st === "augment_choice") return 2500;
   if (st === "planning") {
+    // Fast match tempo: keep planning loops snappy so buys/places/XP land before the timer runs out.
     const tl = state?.planningTimeLeftSec;
-    if (Number.isFinite(tl)) return tl > 12 ? 2200 : tl > 6 ? 1400 : 700;
-    return Math.min(Math.max(Number(actionMs) || 900, 900), 2200);
+    if (Number.isFinite(tl)) return tl > 12 ? 1200 : tl > 6 ? 700 : 300;
+    return Math.min(Math.max(Number(actionMs) || 900, 400), 1200);
   }
   return Math.min(Math.max(Number(actionMs) || 900, 900), 3000);
 }
@@ -204,7 +205,7 @@ export async function runAutoplayLoop(ctx) {
         await sleep(res?.delayMs ?? 350);
       }
       consecutiveErrors = 0;
-      await sleep(220);
+      await sleep(120);
     } catch (e) {
       if (e?.cancelled || aborted()) {
         log.info(tag, "runAutoplayLoop()", "đã dừng theo yêu cầu", { iterations });

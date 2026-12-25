@@ -45,7 +45,7 @@ test("loop waits for combat without acting and keeps going", async () => {
   const res = await runAutoplayLoop({ signal: new AbortController().signal, kb, ...deps, sleep: async (ms) => sleeps.push(ms), log: quietLog });
   assert.equal(deps.acts.length, 0);
   assert.equal(res.stopped, true);
-  assert.ok(sleeps.includes(6000));
+  assert.ok(sleeps.includes(3000));
 });
 
 test("aborting during capture stops before analyze or any input", async () => {
@@ -167,12 +167,12 @@ test("runner advances the scout opponent index and cooldown after scouting", asy
 
 import { smartDelayMs } from "../src/autoplay-runner.mjs";
 test("smartDelayMs waits longer on passive screens and respects planning time left", () => {
-  assert.equal(smartDelayMs({ screenType: "combat" }, 900, {}), 6000);
-  assert.equal(smartDelayMs({ screenType: "carousel" }, 900, {}), 2500);
-  assert.equal(smartDelayMs({ screenType: "other" }, 900, {}), 3500);
-  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 25 }, 900, {}), 2200);
-  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 10 }, 900, {}), 1400);
-  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 5 }, 900, {}), 700);
+  assert.equal(smartDelayMs({ screenType: "combat" }, 900, {}), 3000);
+  assert.equal(smartDelayMs({ screenType: "carousel" }, 900, {}), 1500);
+  assert.equal(smartDelayMs({ screenType: "other" }, 900, {}), 2000);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 25 }, 900, {}), 1200);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 10 }, 900, {}), 700);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 5 }, 900, {}), 300);
   assert.equal(smartDelayMs({ screenType: "combat" }, 900, { TFT_AUTO_COMBAT_WAIT_MS: "9000" }), 9000);
 });
 
@@ -321,4 +321,74 @@ test("planAutoplay falls back to the first augment card when names cannot be mat
 
 test("smartDelayMs waits 2.5s on augment choice screens", () => {
   assert.equal(smartDelayMs({ screenType: "augment_choice" }, 900, {}), 2500);
+});
+
+import { unitRole, usedBoardSlots } from "../src/autoplay-plan.mjs";
+import { itemsFromSlotMap } from "../src/item-detect.mjs";
+
+const trickshotComp = kb.activeComps.find((c) => /Trickshot/.test(c.name));
+const trickshotAdvice = trickshotComp
+  ? { finalComp: { compId: trickshotComp.id, name: trickshotComp.name, units: trickshotComp.units, levelling: trickshotComp.levelling, carry: { name: "Draven" } }, frame: { candidates: [] }, augment: null, header: {} }
+  : null;
+
+test("planAutoplay places a tank on the front row (recommended slot) and a carry on the back row", () => {
+  assert.ok(trickshotComp, "Trickshot comp must exist in KB");
+  assert.equal(unitRole("Braum", { comp: trickshotComp, kb, carryName: "Draven" }), "tank");
+  assert.equal(unitRole("Draven", { comp: trickshotComp, kb, carryName: "Draven" }), "carry");
+  const tankState = planning({ level: 5, gold: 0, stage: 2, roundId: "2-1", board: [], bench: [{ name: "Braum" }] });
+  const tankActions = planAutoplay({ state: tankState, advice: trickshotAdvice, kb, memory: {} });
+  assert.equal(tankActions[0].type, "place");
+  assert.equal(tankActions[0].boardSlot, 10);
+  assert.equal(tankActions[0].role, "tank");
+  const carryState = planning({ level: 5, gold: 0, stage: 2, roundId: "2-1", board: [], bench: [{ name: "Draven" }] });
+  const carryActions = planAutoplay({ state: carryState, advice: trickshotAdvice, kb, memory: {} });
+  assert.equal(carryActions[0].type, "place");
+  assert.equal(carryActions[0].boardSlot, 12); // back-left corner
+  assert.equal(carryActions[0].role, "carry");
+});
+
+test("planAutoplay repositions a tank stuck in the back row to the front row", () => {
+  const state = planning({ level: 5, gold: 0, stage: 2, roundId: "2-1", board: [{ name: "Braum" }], bench: [] });
+  const actions = planAutoplay({ state, advice: trickshotAdvice, kb, memory: { placements: { braum: 1 } } });
+  assert.equal(actions[0].type, "moveUnit");
+  assert.equal(actions[0].fromSlot, 1);
+  assert.equal(actions[0].toSlot, 10);
+});
+
+test("planAutoplay buys shop pairs before placing bench units (short PvE planning)", () => {
+  const state = planning({ level: 3, gold: 10, stage: 1, roundId: "1-3", board: [], bench: [{ name: "Kobuko" }], shop: [{ name: "Zoe", cost: 1 }, { name: "Elise", cost: 1 }, { name: "Gnar", cost: 1 }, { name: "Zoe", cost: 1 }] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Draven"] }] }, augment: null, header: { stage: 1, roundId: "1-3" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "buy");
+  assert.equal(actions[0].name, "Zoe");
+  assert.ok(actions.some((a) => a.type === "buy" && a.name === "Zoe" && a.shopIndex === 3));
+});
+
+test("itemsFromSlotMap maps crop-read names to their real item column slot indices", () => {
+  const items = itemsFromSlotMap({ 1: "Nước Mắt Nữ Thần", 2: "Áo Choàng Bạc" }, [0, 1, 2]);
+  assert.deepEqual(items, ["?", "Nước Mắt Nữ Thần", "Áo Choàng Bạc"]);
+  const state = planning({ level: 3, gold: 0, stage: 2, roundId: "2-1", items, board: [{ name: "Draven" }], bench: [] });
+  const actions = planAutoplay({ state, advice: trickshotAdvice, kb, memory: { placements: { draven: 1 } } });
+  assert.equal(actions[0].type, "combine");
+  assert.equal(actions[0].itemSlotA, 1);
+  assert.equal(actions[0].itemSlotB, 2);
+});
+
+test("usedBoardSlots only counts remembered units still on the board", () => {
+  const used = usedBoardSlots({ placements: { braum: 10, draven: 1 } }, [{ name: "Braum" }]);
+  assert.ok(used.has(10));
+  assert.ok(!used.has(1));
+});
+
+test("itemsFromSlotMap marks gaps as empty strings and unknown occupied slots as '?'", () => {
+  const items = itemsFromSlotMap({ 1: "Nước Mắt Nữ Thần" }, [0, 1, 3]);
+  assert.deepEqual(items, ["?", "Nước Mắt Nữ Thần", "", "?"]);
+});
+
+test("planAutoplay combines items before buying shop pairs", () => {
+  const state = planning({ level: 4, gold: 20, stage: 2, roundId: "2-3", items: ["", "B.F. Sword", "Recurve Bow"], board: [{ name: "Draven" }], bench: [], shop: [{ name: "Zoe", cost: 1 }, { name: "Zoe", cost: 1 }] });
+  const actions = planAutoplay({ state, advice: trickshotAdvice, kb, memory: { placements: { draven: 12 } } });
+  assert.equal(actions[0].type, "combine");
+  assert.equal(actions[0].itemSlotA, 1);
+  assert.equal(actions[0].itemSlotB, 2);
 });

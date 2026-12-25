@@ -51,10 +51,62 @@ export function matchOfferedAugment(offered = [], picks = [], kb = null) {
   return best;
 }
 
+const TANK_TRAIT_RE = /bodyguard|juggernaut|warden|bastion|guardian|sentinel|vanguard|bruiser/i;
+// Board slot indices (see game-layout boardSlots): 9-11 = front row (closest to enemy), 0-2 = back row, 12-13 = back corners.
+// Standard comp guide: tanks front-center (top rows), ranged carries back corners (12 = left corner, 13 = right corner),
+// then back-row sides, then middle row.
+const FRONT_SLOTS = [10, 9, 11, 7, 6, 8, 4, 3, 5];
+const BACK_SLOTS = [12, 13, 0, 2, 1, 14, 15, 4, 5];
+const FLEX_SLOTS = [13, 12, 2, 0, 1, 4, 3, 5, 14, 15, 7, 6, 8, 10, 9, 11];
+const ALL_SLOTS = [10, 9, 11, 7, 6, 8, 4, 3, 5, 1, 0, 2, 12, 13, 14, 15];
+
+export function isItemComponent(kb, name) {
+  const it = kb?.findItem?.(name) || null;
+  if (!it) return false;
+  return (it.composition || []).length === 0 && (it.tags || []).some((t) => /component/i.test(String(t)));
+}
+
+/** Role from KB: carry (comp carryIds/carry name), tank (top recommended items carry the Tank category or tank trait), else flex. */
+export function unitRole(unitName, { comp = null, kb = null, carryName = null } = {}) {
+  const want = normName(unitName);
+  if (!want) return "flex";
+  const carryList = [carryName, ...(comp?.carryIds || []), ...(comp?.carryId ? [comp.carryId] : [])].filter(Boolean).map(normName);
+  if (carryList.includes(want)) return "carry";
+  const cu = (comp?.units || []).find((u) => normName(u.name) === want) || null;
+  const unit = kb?.findUnit?.(unitName) || null;
+  const itemList = (cu && comp?.unitItems?.[cu.id]) || [];
+  const top = itemList.slice(0, 2).map((it) => kb?.findItem?.(it.item)).filter(Boolean);
+  if (top.some((it) => (it.tags || []).some((tg) => /Category\.Tank/i.test(String(tg))))) return "tank";
+  const traits = [...(cu?.traits || []), ...(unit?.traits || [])].map((x) => String(x || ""));
+  if (traits.some((x) => TANK_TRAIT_RE.test(x))) return "tank";
+  return "flex";
+}
+
+const roleLabel = (role) => (role === "tank" ? "tank → hàng trước" : role === "carry" ? "carry → hàng sau" : "linh hoạt");
+const roleSlotPreference = (role) => (role === "tank" ? FRONT_SLOTS : role === "carry" ? BACK_SLOTS : FLEX_SLOTS);
+const isBackRowSlot = (slot) => slot <= 2 || slot === 12 || slot === 13 || slot === 14 || slot === 15;
+const isFrontRowSlot = (slot) => slot === 9 || slot === 10 || slot === 11;
+
+/** Board slots already occupied by units we placed (memory.placements), only counting units still on the board. */
+export function usedBoardSlots(memory = {}, board = []) {
+  const placements = memory?.placements || {};
+  const names = new Set((board || []).map((u) => normName(u?.name)).filter(Boolean));
+  const used = new Set();
+  for (const [k, slot] of Object.entries(placements)) {
+    if (Number.isInteger(slot) && names.has(k)) used.add(slot);
+  }
+  return used;
+}
+
 export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.now() }) {
   const screen = state?.screenType || "other";
   if (state?.gameEnded) return [{ type: "stop", reason: "Trận đã kết thúc." }];
   if (screen === "other") {
+    const seenOrbs = liveOrbs(state, memory, now);
+    if (seenOrbs.length) {
+      const o = seenOrbs[0];
+      return [{ type: "move", x: o.x, y: o.y, reason: `Linh thú ra nhặt đồ/vàng tại (${o.x},${o.y})/1000 (còn ${seenOrbs.length} orb).` }];
+    }
     if ((memory.otherStreak || 0) >= 5) return [{ type: "stop", reason: "Màn hình không phải TFT quá nhiều lần liên tiếp (có thể trận đã kết thúc)." }];
     return wait(1500, "Màn hình hiện tại không phải planning/combat — chờ.");
   }
@@ -83,11 +135,11 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   if (screen === "scout") return [{ type: "leaveScout", reason: "Đang xem bàn đối thủ — quay về bàn mình." }];
   if (screen !== "planning") return wait(1200, `Màn hình ${screen} chưa hỗ trợ.`);
 
-  // 0) Loot orbs dropped on the arena (PvE monsters / events): walk the Little Legend over them first.
+  // 0) Loot orbs dropped on the arena (PvE monsters / events / gold orbs): walk the Little Legend over them FIRST.
   const orbs = liveOrbs(state, memory, now);
   if (orbs.length) {
     const o = orbs[0];
-    return [{ type: "move", x: o.x, y: o.y, reason: `Linh thú ra nhặt đồ/orb rơi tại (${o.x},${o.y})/1000 (còn ${orbs.length} orb).` }];
+    return [{ type: "move", x: o.x, y: o.y, reason: `Linh thú ra nhặt đồ/vàng tại (${o.x},${o.y})/1000 (còn ${orbs.length} orb).` }];
   }
 
   const level = Number.isFinite(state.level) ? state.level : null;
@@ -100,103 +152,21 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   const levelling = advice.finalComp?.levelling || comp?.levelling || "Standard";
   const wantedNames = advice.finalComp?.units?.map((u) => u.name) || advice.frame?.candidates?.[0]?.units || comp?.units?.map((u) => u.name) || [];
   const targetUnits = new Set(wantedNames.map(normName));
+  const carryName = advice.finalComp?.carry?.name || advice.frame?.candidates?.[0]?.carry?.name || null;
+  const roleCtx = { comp, kb, carryName };
   const lowHp = hp != null && (hp < 35 || (stage >= 4 && hp < 45));
-  const reserveBuy = lowHp ? 0 : stage >= 3 ? 10 : 0;
+  const reserveBuy = 0; // user rule: no 50-gold hoarding — spend right away on pairs/comp units/XP
 
   const board = state.board || [];
   const bench = state.bench || [];
   const cap = level != null ? Math.min(9, level) : 9;
 
-  // 1) Place wanted units from bench onto the board while under the unit cap.
-  if (board.length < cap && bench.length) {
-    let benchIndex = bench.findIndex((u) => targetUnits.has(normName(u.name)));
-    if (benchIndex < 0 && (stage <= 2 || board.length === 0)) benchIndex = 0;
-    if (benchIndex >= 0) {
-      const unit = bench[benchIndex];
-      return [{
-        type: "place",
-        benchIndex,
-        boardSlot: Math.min(board.length, 15),
-        name: unit.name,
-        reason: `Đưa ${unit.name} từ bench #${benchIndex + 1} lên sân (board ${board.length}/${cap}).`,
-      }];
-    }
-  }
-
-  // 2) Buy from shop (up to 3), pairs/upgrades first, then comp units, then cheap early flex.
-  // User rule: "phải ấn chọn tướng đi chứ, ưu tiên hai con giống nhau".
-  const actions = [];
-  let remainingGold = gold;
-  let benchCount = bench.length;
-  const shop = state.shop || [];
-  const ownedCount = {};
-  for (const u of [...board, ...bench]) {
-    const k = normName(u.name);
-    ownedCount[k] = (ownedCount[k] || 0) + 1;
-  }
-  const shopCount = {};
-  for (const it of shop) {
-    const k = normName(it?.name);
-    if (k) shopCount[k] = (shopCount[k] || 0) + 1;
-  }
-  const candidates = [];
-  for (let i = 0; i < shop.length; i++) {
-    const item = shop[i];
-    if (!item?.name) continue;
-    const unit = kb?.findUnit?.(item.name) || null;
-    const cost = Number.isFinite(item.cost) ? item.cost : Number.isFinite(unit?.cost) ? unit.cost : 1;
-    const key = normName(item.name);
-    const owned = ownedCount[key] || 0;
-    const inShop = shopCount[key] || 0;
-    const totalCopies = owned + inShop;
-    const inComp = targetUnits.has(key);
-    const isPair = owned >= 1 || inShop >= 2;
-    const earlyFlex = stage <= 2 && cost <= 2;
-    if (!inComp && !isPair && !earlyFlex) continue;
-    let score = 0;
-    if (owned >= 1) score += 60; // upgrade a copy we already hold
-    if (totalCopies >= 2) score += 60; // two identical copies (pair in shop or owned + shop)
-    if (inShop >= 2) score += 20; // shop shows 2 identical right now
-    if (inComp) score += 40;
-    if (earlyFlex) score += 10;
-    score -= cost;
-    candidates.push({ i, item, cost, score, owned, inShop, isPair, inComp, earlyFlex });
-  }
-  candidates.sort((a, b) => b.score - a.score || a.i - b.i);
-  for (const c of candidates) {
-    if (actions.length >= 3 || benchCount >= 9) break;
-    if (remainingGold - c.cost < reserveBuy) continue;
-    remainingGold -= c.cost;
-    benchCount += 1;
-    const why =
-      c.owned >= 1
-        ? `có sẵn ${c.owned} con cùng loại — ưu tiên lên sao`
-        : c.inShop >= 2
-          ? `shop có ${c.inShop} con giống nhau — ưu tiên cặp đôi`
-          : c.inComp
-            ? "thuộc comp mục tiêu"
-            : "giữ linh hoạt đầu trận";
-    actions.push({
-      type: "buy",
-      shopIndex: c.i,
-      name: c.item.name,
-      cost: c.cost,
-      reason: `Mua ${c.item.name} (ô shop #${c.i + 1}, ${c.cost} vàng) — ${why}.`,
-    });
-  }
-  if (actions.length) return actions;
-
-  // 3) Items: combine two components into a completed item first, then equip onto a board champion.
+  // 2) Items: combine two components into a completed item FIRST (quick drag inside the item column, no board needed).
   // User rule: "ghép đồ đi" / "lắp đồ vào tướng đi".
   const items = state.items || [];
   const placements = memory.placements || {};
-  const isComponent = (n) => {
-    const it = kb?.findItem?.(n) || null;
-    if (!it) return false;
-    return (it.composition || []).length === 0 && (it.tags || []).some((t) => /component/i.test(String(t)));
-  };
   if (items.length) {
-    const compIdxs = items.map((n, i) => (isComponent(n) ? i : -1)).filter((i) => i >= 0);
+    const compIdxs = items.map((n, i) => (isItemComponent(kb, n) ? i : -1)).filter((i) => i >= 0);
     if (compIdxs.length >= 2) {
       const a = compIdxs[0];
       const b = compIdxs[1];
@@ -209,10 +179,16 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
         reason: `Ghép đồ "${items[a]}" + "${items[b]}" thành đồ hoàn chỉnh (cột đồ bên trái).`,
       }];
     }
-    const equipIdx = items.findIndex((n) => !isComponent(n));
-    const chosenIdx = equipIdx >= 0 ? equipIdx : 0;
+  }
+
+  // 4) Equip a completed item (or the first unknown item) onto the carry / a board champion.
+  if (items.length) {
+    const equipIdx = items.findIndex((n) => n && n !== "?" && !isItemComponent(kb, n));
+    const unknownIdx = items.findIndex((n) => n === "?");
+    const restIdx = items.findIndex((n) => n && n !== "?");
+    const chosenIdx = equipIdx >= 0 ? equipIdx : restIdx >= 0 ? restIdx : unknownIdx;
+    if (chosenIdx < 0) return wait(900, "Cột đồ chưa đọc được tên món nào — chờ ảnh sau.");
     const chosenItem = items[chosenIdx];
-    const carryName = advice.finalComp?.carry?.name || advice.frame?.candidates?.[0]?.carry?.name || null;
     const knownKey = carryName && placements[normName(carryName)] != null ? normName(carryName) : Object.keys(placements)[0];
     const knownName =
       knownKey == null
@@ -244,25 +220,138 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     }
   }
 
-  // 4) Level up to benchmark.
+  // 1) Buy from shop (up to 3): pairs/upgrades FIRST — user rule: "mua các tướng giống nhau để tank, máu linh thú rất quan trọng";
+  //    then comp units, then cheap early flex. Buying before placing catches pairs during short PvE planning rounds.
+  const actions = [];
+  let remainingGold = gold;
+  let benchCount = bench.length;
+  const shop = state.shop || [];
+  const ownedCount = {};
+  for (const u of [...board, ...bench]) {
+    const k = normName(u.name);
+    ownedCount[k] = (ownedCount[k] || 0) + 1;
+  }
+  const shopCount = {};
+  for (const it of shop) {
+    const k = normName(it?.name);
+    if (k) shopCount[k] = (shopCount[k] || 0) + 1;
+  }
+  const candidates = [];
+  for (let i = 0; i < shop.length; i++) {
+    const item = shop[i];
+    if (!item?.name) continue;
+    const unit = kb?.findUnit?.(item.name) || null;
+    const cost = Number.isFinite(item.cost) ? item.cost : Number.isFinite(unit?.cost) ? unit.cost : 1;
+    const key = normName(item.name);
+    const owned = ownedCount[key] || 0;
+    const inShop = shopCount[key] || 0;
+    const totalCopies = owned + inShop;
+    const inComp = targetUnits.has(key);
+    const isPair = owned >= 1 || inShop >= 2;
+    const earlyFlex = (stage <= 2 && cost <= 2) || (stage === 3 && cost <= 1);
+    if (!inComp && !isPair && !earlyFlex) continue;
+    const role = unitRole(item.name, roleCtx);
+    let score = 0;
+    if (owned >= 1) score += 60; // upgrade a copy we already hold (board or bench)
+    if (totalCopies >= 2) score += 60; // two identical copies (pair in shop or owned + shop)
+    if (inShop >= 2) score += 20; // shop shows 2 identical right now
+    if (isPair && role === "tank") score += 15; // pairs of frontline tanks protect tactician HP
+    if (inComp) score += 40;
+    if (earlyFlex) score += 10;
+    score -= cost;
+    candidates.push({ i, item, cost, score, owned, inShop, isPair, inComp, earlyFlex, role });
+  }
+  candidates.sort((a, b) => b.score - a.score || a.i - b.i);
+  for (const c of candidates) {
+    if (actions.length >= 3) break;
+    // Bench full (9/9): only buy copies that can upgrade a unit we already own (a 3rd copy combines and frees a slot).
+    if (benchCount >= 9 && c.owned < 1) continue;
+    if (remainingGold - c.cost < reserveBuy) continue;
+    remainingGold -= c.cost;
+    benchCount += 1;
+    const why =
+      c.owned >= 1
+        ? `có sẵn ${c.owned} con cùng loại — ưu tiên lên sao${c.role === "tank" ? " (tank giữ máu linh thú)" : ""}`
+        : c.inShop >= 2
+          ? `shop có ${c.inShop} con giống nhau — ưu tiên cặp đôi`
+          : c.inComp
+            ? "thuộc comp mục tiêu"
+            : "giữ linh hoạt đầu trận";
+    actions.push({
+      type: "buy",
+      shopIndex: c.i,
+      name: c.item.name,
+      cost: c.cost,
+      reason: `Mua ${c.item.name} (ô shop #${c.i + 1}, ${c.cost} vàng) — ${why}.`,
+    });
+  }
+  if (actions.length) return actions;
+
+  // 3) Place wanted units from bench onto the board at their RECOMMENDED position (tank → front rows, carry → back rows).
+  if (board.length < cap && bench.length) {
+    let benchIndex = bench.findIndex((u) => targetUnits.has(normName(u.name)));
+    if (benchIndex < 0 && (stage <= 2 || board.length === 0)) benchIndex = 0;
+    if (benchIndex >= 0) {
+      const unit = bench[benchIndex];
+      const role = unitRole(unit.name, roleCtx);
+      const used = usedBoardSlots(memory, board);
+      const pref = roleSlotPreference(role);
+      const slot = pref.find((s) => !used.has(s)) ?? ALL_SLOTS.find((s) => !used.has(s)) ?? Math.min(board.length, 15);
+      return [{
+        type: "place",
+        benchIndex,
+        boardSlot: slot,
+        name: unit.name,
+        role,
+        reason: `Đưa ${unit.name} (${roleLabel(role)}) từ bench #${benchIndex + 1} lên sân ô #${slot + 1} (board ${board.length}/${cap}).`,
+      }];
+    }
+  }
+
+  // 3b) Reposition units we placed earlier: tanks that ended up in the back rows go to the front rows,
+  //     carries sitting in the front row move back (only when a free recommended slot exists).
+  {
+    const used = usedBoardSlots(memory, board);
+    for (let i = 0; i < board.length; i++) {
+      const key = normName(board[i]?.name);
+      if (!key || !Number.isInteger(placements[key])) continue;
+      const cur = placements[key];
+      const role = unitRole(board[i].name, roleCtx);
+      const wrong = (role === "tank" && isBackRowSlot(cur)) || (role === "carry" && isFrontRowSlot(cur));
+      if (!wrong) continue;
+      const target = roleSlotPreference(role).find((s) => !used.has(s));
+      if (target == null) continue;
+      return [{
+        type: "moveUnit",
+        name: board[i].name,
+        fromSlot: cur,
+        toSlot: target,
+        role,
+        reason: `Xếp lại ${board[i].name} (${roleLabel(role)}) về ô #${target + 1} (đang ở ô #${cur + 1}).`,
+      }];
+    }
+  }
+
+  // 5) Level up to benchmark (Fast 8 / lvl 7 / Standard... per comp levelling) — fast tempo: no waiting for 50 gold.
   const targetLevel = roundId ? benchmarkLevel(roundId, levelling) : null;
   if (level != null && targetLevel && level < targetLevel) {
     const need = goldToLevel(level, targetLevel, kb.tables);
     if (Number.isFinite(need) && gold >= Math.max(4, need)) {
-      return [{ type: "buyXp", reason: `Lên cấp ${targetLevel} (đang lv ${level}, ${gold} vàng, cần ~${need} vàng) — ${roundId}.` }];
+      // Queue every XP click needed (4 gold = 4 XP each) in ONE iteration instead of 1 click per vision loop.
+      const clicks = Math.max(1, Math.min(8, Math.ceil(need / 4)));
+      const reason = `Lên cấp ${targetLevel} (đang lv ${level}, ${gold} vàng, cần ~${need} vàng = ${clicks} lần mua XP) — ${roundId}.`;
+      return Array.from({ length: clicks }, () => ({ type: "buyXp", reason }));
     }
   }
 
-  // 5) Roll: full econ at roll level or low HP.
-  const rollLevel = advice.finalComp?.rollLevel || (comp && kb ? rollLevelFor(comp, kb) : null) || 7;
-  if (stage >= 4 && level != null && level >= rollLevel && gold >= 50) {
-    return [{ type: "reroll", reason: `Có ${gold} vàng, đã lv ${level} (đủ roll lv ${rollLevel}) — roll tìm nâng sao/carry.` }];
-  }
-  if (lowHp && stage >= 3 && gold >= 10) {
-    return [{ type: "reroll", reason: `Máu thấp (${hp}) — roll giữ máu (${gold} vàng, lv ${level ?? "?"}).` }];
+  // 6) Reroll for 2-star units (user rule: "xoay bài để có tướng 2 sao mà tank khỏe đỡ sút máu linh thú"),
+  //    but NEVER wait to reach 50 gold — roll as soon as there is spare gold after buys/items/place/XP.
+  const rollFloor = lowHp ? 10 : stage >= 3 ? 16 : 20;
+  if (stage >= 2 && gold >= rollFloor) {
+    return [{ type: "reroll", reason: `Xoay bài tìm tướng 2 sao (${gold} vàng, lv ${level ?? "?"}, ${roundId || "?"}) — tank khỏe, đỡ mất máu linh thú.` }];
   }
 
-  // 6) Scout the lobby once in a while when there is enough planning time.
+  // 7) Scout the lobby once in a while when there is enough planning time.
   const timeLeft = state.planningTimeLeftSec;
   const canScout = advice.scout?.need && stage >= 2 && (timeLeft == null || timeLeft > 10) && (!memory.lastScoutAt || now - memory.lastScoutAt > 45000);
   if (canScout) {

@@ -326,3 +326,31 @@ export async function locateEquip({ imagePath, items = [], targetName = null, si
   const clamp = (v) => Math.max(0, Math.min(1000, Number(v)));
   return { drag: { from: { x: clamp(it.x), y: clamp(it.y) }, to: { x: clamp(un.x), y: clamp(un.y) } }, error: null, provider: res.provider, model: res.model };
 }
+
+
+/** Read item names from a zoomed crop of the left item bench column: returns { slots: { [slotIndex]: name } }. */
+export async function readItemColumn({ imagePath, occupied = [], signal = null, timeoutMs = 15000 }) {
+  const occ = [...new Set(occupied)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 9).sort((a, b) => a - b);
+  if (!occ.length) return { slots: {}, error: null, provider: "none", model: null };
+  const example = occ.map((i) => `"${i}":"tên hoặc null"`).join(",");
+  const prompt = `Đây là ảnh crop CỘT ĐỒ (item bench) bên trái màn hình TFT Set 19, phóng to. Cột có 10 ô xếp dọc từ trên xuống, đánh số ô 0..9. Ô trống thì tối đen; ô có đồ thì có icon.
+Theo pixel: các ô ĐANG CÓ ĐỒ là ô ${occ.join(", ")}. Các ô còn lại trống.
+Hãy đọc tên trang bị trong từng ô có đồ (tên tiếng Việt như trong game, vd Kiếm B.F., Cung Gỗ, Giáp Lưới, Đai Khổng Lồ, Gậy Quá Khổ, Nước Mắt Nữ Thần, Áo Choàng Bạc, Găng Đấu Tập, Xẻng Vàng, Chảo Vàng...). Nếu icon không phải trang bị thường (vd có số đếm / vật phẩm sự kiện) hoặc không chắc thì để null.
+Trả lời CHỈ một JSON đúng dạng: {"slots":{${example}}}`;
+  const res = await callWithFallback({ step: "readItemColumn", fnName: "readItemColumn()", explicitModel: null, sessionId: null, files: [imagePath], prompt, timeoutMs, archived: true, signal });
+  if (res.cancelled || signal?.aborted) return { slots: {}, error: "cancelled", cancelled: true, provider: res.provider, model: res.model };
+  if (!res.ok || !res.text) return { slots: {}, error: res.error || "Không đọc được cột đồ", provider: res.provider, model: res.model };
+  const parsed = extractJson(res.text);
+  const slots = {};
+  if (parsed && typeof parsed === "object") {
+    const src = parsed.slots && typeof parsed.slots === "object" ? parsed.slots : parsed;
+    for (const k of Object.keys(src)) {
+      const idx = Number(k);
+      if (!Number.isInteger(idx) || idx < 0 || idx > 9 || !occ.includes(idx)) continue;
+      const v = src[k];
+      if (typeof v === "string" && v.trim() && v.trim().toLowerCase() !== "null") slots[idx] = v.trim();
+    }
+  }
+  log.ok("readItemColumn()", "đọc crop cột đồ", { occupied: occ, slots, ms: res.ms, model: res.model, cost: res.usage?.cost });
+  return { slots, error: null, provider: res.provider, model: res.model, ms: res.ms, cost: res.usage?.cost };
+}

@@ -35,6 +35,21 @@ export function detectItemSlotsFromBitmap(bitmap, width, height, itemSlots = [],
   });
 }
 
+/** Build a dense items array aligned to item bench slot indices: occupied slots get the read name or "?". */
+export function itemsFromSlotMap(slotMap = {}, occupiedIdx = []) {
+  const occ = [...new Set(occupiedIdx)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 9).sort((a, b) => a - b);
+  if (!occ.length) return [];
+  const occSet = new Set(occ);
+  const maxIdx = Math.max(...occ);
+  const out = [];
+  for (let i = 0; i <= maxIdx; i++) {
+    const v = slotMap[i] ?? slotMap[String(i)];
+    if (typeof v === "string" && v.trim()) out.push(v.trim());
+    else out.push(occSet.has(i) ? "?" : ""); // empty slot = "" (skip), occupied-but-unread = "?"
+  }
+  return out;
+}
+
 /** Pad vision-read item names with placeholders so the policy sees every occupied slot (top -> bottom). */
 export function mergeItemsWithSlots(visionItems = [], occupiedCount = 0) {
   const names = Array.isArray(visionItems) ? visionItems.slice() : [];
