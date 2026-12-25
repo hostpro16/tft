@@ -2,7 +2,7 @@
 // Pure policy: autoplay-plan.mjs (planAutoplay). Input execution: main.mjs autoAct() -> input-win.mjs (koffi/user32).
 // Each iteration: capture TFT window -> parse state -> advisor -> plan -> act -> delay.
 // Stops when plan says stop (game ended / too many non-TFT screens), on abort signal (F10), or after too many consecutive errors.
-import { planAutoplay, orbKey } from "./autoplay-plan.mjs";
+import { planAutoplay, orbKey, isChestName } from "./autoplay-plan.mjs";
 import { normName } from "./kb.mjs";
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -184,7 +184,7 @@ export async function runAutoplayLoop(ctx) {
           return { stopped: false, reason: "aborted", iterations };
         }
         if (res?.placement?.name != null) memory.placements[normName(res.placement.name)] = res.placement.boardSlot;
-        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "equipLocated", "carousel"].includes(action.type) && !memory.pending) memory.pending = { ...action };
+        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "equipLocated", "carousel", "sellBench"].includes(action.type) && !memory.pending) memory.pending = { ...action };
         if (action.type === "scout") {
           memory.lastScoutAt = Date.now();
           memory.nextOpponent = ((action.opponentIndex ?? 0) + 1) % 8;
@@ -247,6 +247,9 @@ export function verifyAction(action, before, after) {
   if (action.type === "augment")
     return len(after, "augmentsOffered") < len(before, "augmentsOffered") || (after.screenType && after.screenType !== "augment_choice")
       ? { ok: true, detail: "đã rời màn chọn augment" } : { ok: false, detail: "vẫn còn 3 augment" };
+  if (action.type === "sellBench")
+    return len(after, "bench") < len(before, "bench") || len(after, "items") > len(before, "items") || !(after.bench || []).some((u) => isChestName(u?.name ?? u))
+      ? { ok: true, detail: "rương đã bán/bench giảm hoặc items tăng" } : { ok: false, detail: "rương vẫn còn trên bench" };
   if (action.type === "place")
     return len(after, "board") > len(before, "board") || len(after, "bench") < len(before, "bench")
       ? { ok: true, detail: "board tăng hoặc bench giảm" } : { ok: false, detail: "board và bench không đổi" };

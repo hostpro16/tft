@@ -785,6 +785,12 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     const p = await doDrag(from, to, action.reason);
     return { ok: true, detail: `ghép đồ "${action.itemName || "?"}" + "${action.otherItemName || "?"}" (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 340 };
   }
+  if (action.type === "sellBench") {
+    const from = benchSlot(layout, action.benchIndex);
+    const to = shopSlot(layout, 2);
+    const p = await doDrag(from, to, action.reason);
+    return { ok: true, detail: `kéo bán ${action.name || "rương"} bench#${action.benchIndex + 1} → shop (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y}) — mở rương/giải phóng chỗ`, delayMs: 520 };
+  }
   if (action.type === "move") {
     const p = await doClick({ x: action.x, y: action.y }, { button: "right", count: 1 }, action.reason, { fromModel: true });
     return { ok: true, detail: `linh thú → (${p.x},${p.y}) nhặt orb/đồ`, delayMs: 320 };

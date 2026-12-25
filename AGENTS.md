@@ -182,3 +182,7 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - **Còn TODO:** auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build; bỏ qua vision combat; vision noise (round sai 6-2→5-7, board ảo, 2★/3★ luôn 0 — cần lọc/đối chiếu ảnh).
 
 - **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.
+
+## Bổ sung rule: nhặt đồ quái & mở rương (2026-12-25)
+
+- Auto-play: orb/đồ quái rơi (xanh dương/xám) → `move` nhặt ngay; **rương trên hàng chờ** → `sellBench` kéo bench→shop để mở rương lấy đồ. `isChestName()` + `sellBench` trong `autoplay-plan.mjs`/`main.mjs`/`autoplay-runner.mjs`; prompt `prompts.mjs` ghi "Rương" vào bench. Test 128/128 pass. TODO: màn chọn vật phẩm sau khi mở rương cần ảnh thật để canh.

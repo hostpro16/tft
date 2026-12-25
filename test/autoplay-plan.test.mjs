@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadKb } from "../src/kb.mjs";
-import { planAutoplay } from "../src/autoplay-plan.mjs";
+import { planAutoplay, isChestName } from "../src/autoplay-plan.mjs";
 
 const kb = loadKb();
 const comp = kb.activeComps.find((c) => c.units.length >= 3) || kb.activeComps[0];
@@ -118,4 +118,24 @@ test("game end or too many non-TFT screens stops auto-play instead of clicking b
   assert.equal(planAutoplay({ state: stateOf({ gameEnded: true }), advice: adviceFor(), kb })[0].type, "stop");
   assert.equal(planAutoplay({ state: stateOf({ screenType: "other" }), advice: adviceFor(), kb, memory: { otherStreak: 5 } })[0].type, "stop");
   assert.equal(planAutoplay({ state: stateOf({ screenType: "other" }), advice: adviceFor(), kb, memory: { otherStreak: 2 } })[0].type, "wait");
+});
+
+test("isChestName detects VN/EN loot chest names", () => {
+  assert.equal(isChestName("Rương"), true);
+  assert.equal(isChestName("Rương đồ"), true);
+  assert.equal(isChestName("Chest"), true);
+  assert.equal(isChestName("Jhin"), false);
+  assert.equal(isChestName(null), false);
+});
+
+test("planning drag-sells a loot chest on the bench (sellBench) before items/buy", () => {
+  const actions = planAutoplay({ state: stateOf({ bench: [{ name: "Rương" }, { name: names[0] }], gold: 20, items: [], shop: [] }), advice: adviceFor(), kb, memory: {} });
+  assert.equal(actions[0].type, "sellBench");
+  assert.equal(actions[0].benchIndex, 0);
+  assert.match(actions[0].reason, /rương/);
+});
+
+test("loot orbs are picked up before a chest on the bench", () => {
+  const actions = planAutoplay({ state: stateOf({ bench: [{ name: "Rương" }], orbs: [{ x: 400, y: 500 }] }), advice: adviceFor(), kb, memory: {} });
+  assert.equal(actions[0].type, "move");
 });

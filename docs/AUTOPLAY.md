@@ -120,3 +120,9 @@ Overlay khi mở app **chỉ có 2 nút chính**: **▶ Tự chơi** (F10) và *
 - Playbook schema (`data/playbook/index.json`): `{patch, comps:{"<compId>":{levelRounds:{"4":"2-1",...}, roll:{level,fromRound,floorGold}, itemOrder:{Carry:[...], Tank:[...]}, augments:[...], placement, evidence:[...]}}}`. `loadPlaybook()` bỏ qua nếu JSON lỗi / patch khác KB / comp không hợp lệ; `TFT_PLAYBOOK=0` để tắt.
 - Env: `TFT_LEARN_SHOT_MS=6000`, `TFT_LEARN_SNAP_MS=5000`, `TFT_LEARN_COMBAT_SNAP_MS=8000`, `TFT_LEARN_MAX_SHOTS=300`, `TFT_LEARN_KEEP_SHOT_MATCHES=10`, `TFT_LEARN_VISION=1` (0 = tắt hẳn vision, chỉ ảnh+input, dừng thủ công), `TFT_PLAYBOOK=1`.
 - Log chế độ Học: tag `learn()` — start/dừng, mỗi snapshot (round/máu/vàng/cấp/items/ms), tiến độ 5s (click/kéo/phím/ảnh/snapshot), ảnh chụp (mỗi 10 ảnh), lỗi capture/vision, tổng kết khi dừng.
+
+### Nhặt đồ quái rơi & mở rương trên hàng chờ (2026-12-25)
+
+- **Đồ quái rơi (xanh dương/xám):** `planAutoplay` ưu tiên `move` linh thú tới mọi orb trên sân (trước combine/equip/buy/XP/roll); prompt vision nhắc rõ orb xanh dương/xám + orb trên sân/hàng chờ; orb guard bỏ qua orb ảo sau 3 lần.
+- **Rương đồ trên hàng chờ (bench):** prompt vision ghi `"Rương"` vào `bench` đúng vị trí; `isChestName()` nhận diện Rương/chest/hòm; `planAutoplay` trả action `sellBench` (ưu tiên ngay sau orb, trước ghép/lắp đồ) → `autoAct` kéo `benchSlot → shop` để bán rương, mở ra vật phẩm lẻ/hoàn chỉnh; `verifyAction` ok khi bench giảm / items tăng / hết rương.
+- **TODO:** màn **chọn vật phẩm sau khi mở rương** (loot choice) chưa có parse/click tự động — cần ảnh thật khi gặp để canh toạ độ & thêm screenType.

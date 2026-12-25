@@ -9,6 +9,9 @@ const wait = (ms, reason) => [{ type: "wait", ms, reason }];
 /** Quantized orb position key (40/1000 grid) used to remember unreachable orbs. */
 export const orbKey = (o) => `${Math.round((o?.x || 0) / 40)}:${Math.round((o?.y || 0) / 40)}`;
 
+/** Loot chest / box sitting on the bench (VN "Rương", EN chest) — must be drag-sold to open and reveal items. */
+export const isChestName = (name) => /ruong|chest|hom|loot\s*box|hop\s*do/i.test(String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d"));
+
 /** Orbs not temporarily blacklisted after repeated failed pickup attempts. */
 export function liveOrbs(state, memory = {}, now = Date.now()) {
   const bl = memory?.orbBlacklist || {};
@@ -163,6 +166,21 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   const board = state.board || [];
   const bench = state.bench || [];
   const cap = level != null ? Math.min(9, level) : 9;
+
+  // 1b) Loot chest on the bench: drag-sell it to open the chest so items/components appear to pick.
+  // User rule: "rương nằm trên hàng chờ cần kéo bán thì rương mới hiện ra các vật phẩm lẻ hoặc hoàn chỉnh cho mình chọn lấy".
+  {
+    const chestIdx = bench.findIndex((u) => isChestName(u?.name ?? u));
+    if (chestIdx >= 0) {
+      const nm = typeof bench[chestIdx] === "string" ? bench[chestIdx] : bench[chestIdx].name;
+      return [{
+        type: "sellBench",
+        benchIndex: chestIdx,
+        name: nm,
+        reason: `Kéo bán rương đồ trên hàng chờ (#${chestIdx + 1}) để mở rương lấy vật phẩm/đồ chọn lấy.`,
+      }];
+    }
+  }
 
   // 2) Items: combine two components into a completed item FIRST (quick drag inside the item column, no board needed).
   // User rule: "ghép đồ đi" / "lắp đồ vào tướng đi".
