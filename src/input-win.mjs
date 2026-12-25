@@ -25,6 +25,7 @@ function api() {
     SetForegroundWindow: user32.func("int __stdcall SetForegroundWindow(void *hwnd)"),
     GetSystemMetrics: user32.func("int __stdcall GetSystemMetrics(int index)"),
     GetWindowRect: user32.func("int __stdcall GetWindowRect(void *hwnd, void *rect)"),
+    GetAsyncKeyState: user32.func("int16 __stdcall GetAsyncKeyState(int vKey)"),
     EnumWindows: user32.func("bool __stdcall EnumWindows(EnumWindowsProc *cb, intptr_t lParam)"),
   };
   return lib;
@@ -134,6 +135,17 @@ export async function key(vk) {
   api().keybd_event(vk, 0, 0, 0);
   await delay(35);
   api().keybd_event(vk, 0, KEYUP, 0);
+}
+
+/** True while the virtual key `vk` is held down (GetAsyncKeyState high bit). */
+export function keyDown(vk) {
+  if (!IS_WIN) return false;
+  return (api().GetAsyncKeyState(vk) & 0x8000) !== 0;
+}
+
+/** Current pressed state of the 5 mouse buttons (polled by the learn-mode recorder). */
+export function mouseState() {
+  return { left: keyDown(0x01), right: keyDown(0x02), middle: keyDown(0x04), x1: keyDown(0x05), x2: keyDown(0x06) };
 }
 
 export const available = () => IS_WIN;
