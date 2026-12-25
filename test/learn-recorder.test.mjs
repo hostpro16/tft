@@ -75,7 +75,7 @@ test("InputTracker emits key only on up->down transition with modifier flags", (
   assert.deepEqual(tr.sample(frame({ t: 1050, keysDown: [0x10] })), []);
 });
 
-import { classifyZone, buildLearnSummary, toLayoutNorm } from "../src/learn-recorder.mjs";
+import { classifyZone, buildLearnSummary, toLayoutNorm, classifyInputPoint } from "../src/learn-recorder.mjs";
 import { DEFAULT_LAYOUT } from "../src/game-layout.mjs";
 
 test("classifyZone maps normalized points to game areas using the layout", () => {
@@ -155,4 +155,16 @@ test("toLayoutNorm converts window-normalized coords to layout-normalized coords
   const p = toLayoutNorm(Math.round(((202 / 1000 * 2560 - win.x) / win.width) * 1000), Math.round(((840 / 1000 * 1440 - win.y) / win.height) * 1000), win);
   assert.ok(Math.abs(p.x - 202) < 1.5 && Math.abs(p.y - 840) < 1.5, JSON.stringify(p));
   assert.deepEqual(toLayoutNorm(202, 840, null), { x: 202, y: 840 });
+});
+
+test("classifyInputPoint ignores augment cards outside augment_choice screens", () => {
+  const win = { x: -8, y: -20, width: 2576, height: 1408 };
+  const toWin = (lx, ly) => {
+    const px = (lx / 1000) * 2560, py = (ly / 1000) * 1440;
+    return { nx: Math.round(((px - win.x) / win.width) * 1000), ny: Math.round(((py - win.y) / win.height) * 1000) };
+  };
+  const center = toWin(512, 500);
+  assert.equal(classifyInputPoint(center.nx, center.ny, win, "augment_choice", DEFAULT_LAYOUT), "augment:1");
+  const plan = classifyInputPoint(center.nx, center.ny, win, "planning", DEFAULT_LAYOUT);
+  assert.ok(plan.startsWith("board:") || plan === "arena", plan);
 });

@@ -37,3 +37,20 @@
 - **Tool fixes:** `analyze-learn.mjs` import đúng + tự tính lại metrics; `toLayoutNorm()` quy đổi toạ độ window→layout (xpClicks 0→25); race `stopLearn` (learnMaybeShot/Snapshot) đã vá; `history.mjs result` tự finalizeMatch.
 
 - **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.
+
+### Ván #4 — Thao tác ở các mốc đánh quái (PvE)
+
+| Vòng PvE | Input ghi được | Thao tác chính |
+|---|---|---|
+| 1-1 (đi chợ) | 0 | Recorder bắt đầu ghi từ 1-2 (game vừa load) |
+| 1-2 | 7 | 3 kéo xếp lại tướng trên sân, 3 click sân, 1 khác — không mua/bán |
+| 1-3 | 15 | Mua 3 tướng (shop), đặt 1 bench→sân, 3 lần đổi vị trí trên sân, cầm/lắp đồ (máu 100, vàng 2→0) |
+| 1-4 | 7 | 2 lần đổi vị trí + click item rồi click tướng (board:8/board:15) để lắp đồ (Nước Mắt Nữ Thần, Giáp Lưới, Đai Khổng Lồ) |
+| 2-7 | 6 | Chỉ dàn đội: 3 lần đổi vị trí trên sân, 1 kéo bench, 1 click sân; KHÔNG tiêu vàng (vàng 27→31) |
+| 3-7 | 22 | Lắp 4 món đồ (3 món vào board:12) rồi **bấm Mua XP 7 nhát liên tiếp lúc 21:20:13–15Z (~28 vàng)** ngay sau combat PvE để lên 8 sớm ở 4-1; ~47 input/phút |
+| 4-7 | 18 | Mua 1 tướng, lắp 1 đồ cho carry góc sau (item→board:13), 1 kéo bench, 9 click sân; KHÔNG XP/roll — giữ tiền (vàng 23→26) |
+| 5-7 (đầu 6-x) | 24 trong 35s + 43 cuối (vision mất kết nối) | Equip 3–4 món cho carry (board:13, board:4), mua 2 tướng, bán 1 (bench:3→shop:1), 1 roll; sau đó là 6-1/6-2: dốc vàng roll tìm 2★ 4-cost sau khi nhà Cổ Điển kia bị loại, dọn bench/bán tướng rác, dồn vị trí |
+
+**Nhận xét nhanh:** PvE là "nhịp làm việc" chứ không nghỉ — 1-2→1-4 mua tướng/xếp board/lắp đồ; 2-7 chỉ reposition; **3-7 là cú đẩy tempo (Mua XP 7 nhát sau quái → lv8 @ 4-1)**; 4-7 chỉ nhặt/lắp đồ thưởng + giữ tiền; 5-7→6-x dốc tiền roll sau khi nhà tranh bị loại. Mật độ: 3-7 ≈ 47 input/phút, 4-7 ≈ 26/phút — cao hơn hẳn nhịp PvP cùng giai đoạn (3-1 ≈ 6.5/phút, 5-2 ≈ 3.9/phút).
+
+**Tool fix kèm theo:** `classifyInputPoint()` chỉ tính thẻ augment khi `screenType === "augment_choice"` (trước đó click/kéo giữa bàn bị đếm nhầm thành `augment:*`) → lắp đồ 36→42 lần, vùng click chuẩn hơn; test 125/125 pass.

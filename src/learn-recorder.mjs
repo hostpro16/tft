@@ -132,6 +132,14 @@ export function classifyZone(nx, ny, layout = {}) {
   return "arena";
 }
 
+// Contextual classification: augment cards exist only on augment_choice screens; on planning/combat
+// the card positions overlap the center board hexes, so ignore augmentCards there.
+export function classifyInputPoint(nx, ny, win, screenType, layout = {}) {
+  const p = toLayoutNorm(nx, ny, win);
+  const lay = screenType === "augment_choice" ? layout : { ...layout, augmentCards: [] };
+  return classifyZone(p.x, p.y, lay);
+}
+
 const unitStars = (u) => {
   const s = Number(u?.star);
   if (Number.isFinite(s) && s >= 1) return s;
@@ -189,8 +197,7 @@ export function buildLearnSummary({ sessionId = null, matchNumber = null, starte
     if (ev.type === "wheel") { metrics.wheel += 1; continue; }
     if (ev.type === "click") {
       metrics.clicks += 1;
-      const p = toLayoutNorm(ev.nx, ev.ny, ev.win);
-      const z = classifyZone(p.x, p.y, layout || {});
+      const z = classifyInputPoint(ev.nx, ev.ny, ev.win, ev.screenType, layout || {});
       bump(metrics.inputByZone, z);
       if (z === "buyXp") { metrics.xpClicks += 1; metrics.goldSpentXpEst += 4; }
       if (z === "reroll") { metrics.rerollClicks += 1; metrics.goldSpentRerollEst += 2; }
@@ -198,10 +205,8 @@ export function buildLearnSummary({ sessionId = null, matchNumber = null, starte
     }
     if (ev.type === "drag") {
       metrics.drags += 1;
-      const pf = toLayoutNorm(ev.from?.nx, ev.from?.ny, ev.win);
-      const pt = toLayoutNorm(ev.to?.nx, ev.to?.ny, ev.win);
-      const zf = classifyZone(pf.x, pf.y, layout || {});
-      const zt = classifyZone(pt.x, pt.y, layout || {});
+      const zf = classifyInputPoint(ev.from?.nx, ev.from?.ny, ev.win, ev.screenType, layout || {});
+      const zt = classifyInputPoint(ev.to?.nx, ev.to?.ny, ev.win, ev.screenType, layout || {});
       bump(metrics.inputByZone, zf);
       if (zf.startsWith("bench:") && zt.startsWith("board:")) metrics.places += 1;
       if (zf.startsWith("item:") && zt.startsWith("item:")) { metrics.combines += 1; }
