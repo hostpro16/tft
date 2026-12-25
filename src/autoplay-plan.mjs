@@ -249,7 +249,9 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     const inComp = targetUnits.has(key);
     const isPair = owned >= 1 || inShop >= 2;
     const earlyFlex = (stage <= 2 && cost <= 2) || (stage === 3 && cost <= 1);
-    if (!inComp && !isPair && !earlyFlex) continue;
+    // HP protection: keep the board full early — buy any affordable unit (<=3 cost) while below the unit cap.
+    const fillBoard = stage <= 3 && board.length < cap && cost <= 3 && gold >= cost;
+    if (!inComp && !isPair && !earlyFlex && !fillBoard) continue;
     const role = unitRole(item.name, roleCtx);
     let score = 0;
     if (owned >= 1) score += 60; // upgrade a copy we already hold (board or bench)
@@ -258,6 +260,7 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     if (isPair && role === "tank") score += 15; // pairs of frontline tanks protect tactician HP
     if (inComp) score += 40;
     if (earlyFlex) score += 10;
+    if (fillBoard && !isPair && !inComp) score += 5;
     score -= cost;
     candidates.push({ i, item, cost, score, owned, inShop, isPair, inComp, earlyFlex, role });
   }
@@ -276,7 +279,9 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
           ? `shop có ${c.inShop} con giống nhau — ưu tiên cặp đôi`
           : c.inComp
             ? "thuộc comp mục tiêu"
-            : "giữ linh hoạt đầu trận";
+            : c.earlyFlex
+              ? "giữ linh hoạt đầu trận"
+              : "lấp đầy sân giữ máu linh thú";
     actions.push({
       type: "buy",
       shopIndex: c.i,

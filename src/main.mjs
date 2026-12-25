@@ -36,6 +36,7 @@ let scoutWatchCancel = false;
 let lastSyncReport = null;
 let lastRoute = null; // last AI provider/model that answered (shown on overlay)
 let autoplayActive = false;
+let lastAutoFocusAt = 0;
 let autoplayLoopPromise = null;
 let lastScoutAvatar = null;
 const runGuard = createRunGuard();
@@ -898,7 +899,23 @@ function startAutoplay() {
     capture: ({ signal: s }) => captureToFile("auto", { signal: s }),
     analyze: (shot, { signal: s, step }) => autoAnalyze(shot, { signal: s, step }),
     locateAugment: (shot, names, { signal: s }) => autoLocate(shot, names, { signal: s }),
-    canAct: () => DRY || gameTitleOk(input.foreground().title),
+    canAct: () => {
+      if (DRY) return true;
+      if (gameTitleOk(input.foreground().title)) return true;
+      // HP is precious: never sit idle when TFT loses foreground — pull the game window back ourselves (throttled).
+      const now = Date.now();
+      if (now - lastAutoFocusAt > 1500) {
+        lastAutoFocusAt = now;
+        try {
+          const r = input.focusGame(TFT_WINDOW_RE);
+          if (r?.ok && gameTitleOk(input.foreground().title)) {
+            log.info("auto", "canAct()", "game mất foreground — tự đưa TFT trở lại foreground", { title: r.title || null });
+            return true;
+          }
+        } catch {}
+      }
+      return false;
+    },
     act: async (action, ctx) => {
       const res = await autoAct(action, ctx);
       if (res?.ok !== false && matchStarted) {

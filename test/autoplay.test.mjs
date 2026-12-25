@@ -380,6 +380,15 @@ test("usedBoardSlots only counts remembered units still on the board", () => {
   assert.ok(!used.has(1));
 });
 
+test("planAutoplay fills an under-sized board early (HP protection) even with off-comp units", () => {
+  const state = planning({ level: 4, gold: 10, stage: 2, roundId: "2-1", board: [], bench: [], shop: [{ name: "Taric", cost: 3 }] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Draven"] }] }, augment: null, header: { stage: 2, roundId: "2-1" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "buy");
+  assert.equal(actions[0].name, "Taric");
+  assert.match(actions[0].reason, /lấp đầy sân giữ máu/);
+});
+
 test("itemsFromSlotMap marks gaps as empty strings and unknown occupied slots as '?'", () => {
   const items = itemsFromSlotMap({ 1: "Nước Mắt Nữ Thần" }, [0, 1, 3]);
   assert.deepEqual(items, ["?", "Nước Mắt Nữ Thần", "", "?"]);
