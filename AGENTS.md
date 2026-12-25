@@ -131,4 +131,16 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - [x] Debug: log từng bước `data/logs/app.log` + `actions.jsonl`; `docs/DEBUG.md`
 - [x] Lịch sử ván + bài học tích luỹ (`data/history/INDEX.md`, `LESSONS.md`), setup ván mới bằng `scripts/setup-match.mjs` + marker `data/next-match.json`
 - [x] Chống đầy ảnh vô hạn: `src/media-gc.mjs` (300 ảnh / 200MB / 7 ngày; per-session 10 ảnh)
+- [x] **Tiết kiệm token**: smartDelayMs (combat 6s, carousel 2.5s, other 3.5s, planning theo timeLeftSec) + bỏ qua gọi vision nếu hash ảnh không đổi ở màn thụ động; verifyAction dừng sau 4 hành động vô hiệu liên tiếp
+- [x] **Git**: origin https://github.com/hostpro16/tft.git · branch main · commit + push sau mỗi thay đổi code/docs
 - [ ] Chạy thật nhiều ván (#1 → #6): đối chiếu đọc ảnh, canh toạ độ shop/bench/board/item/carousel, đo đồng hồ `TIMELINE.md` mục 6, ghi bài học sau mỗi ván
+
+## Bàn giao phiên (HANDOFF) — sau khi compact
+
+- **Đọc `docs/EXPERIENCE.md` mục 8 "Bàn giao phiên" TRƯỚC KHI làm gì.** Tóm tắt trạng thái chốt 2026-12-25:
+  - App Electron bản mới nhất đang chạy (F5–F10 OK, KB TFTSet19 · patch 19.2b READY). Nếu vừa sửa code phải restart app đúng cách (`docs/DEBUG.md` mục 4).
+  - History: **Ván #1** là lần test khi game ở sảnh (`screenType: other` ×5, 0 click) → **ván thật đầu tiên là Ván #2** khi chạy `setup-match.mjs`.
+  - Không còn marker `data/next-match.json`. `docs/opensky/` đã xoá; tóm tắt ở `docs/OPENSKY.md`.
+  - Git: origin = https://github.com/hostpro16/tft.git, branch main; luôn `git add -A && git commit && git push` sau khi sửa code/docs (không commit log/session/history/secret — đã có `.gitignore`).
+- **User nói "setup ván mới đi, tôi chuẩn bị vào trận này"** → chạy ngay `node scripts/setup-match.mjs` (in Ván #2 + bài học), kiểm tra app đúng bản, nhắc user vào trận tới màn planning (shop + vàng + vòng 1-2) rồi bấm **▶ Auto-play / F10**.
+- **Khi user bấm F10 chơi thật:** theo dõi log theo checklist trong `docs/EXPERIENCE.md` mục 8 + `docs/DEBUG.md`: capture phải là `TFT  ` window source (không phải VS Code), parse ra `screenType: planning` có round/shop/vàng, plan + autoAct + verifyAction; sửa lỗi xong `node --check`/`npm test` → restart app nếu sửa code → ghi bài học `node scripts/history.mjs note "..."` → commit/push.

@@ -14,6 +14,7 @@ Tool **auto-play + quân sư** cho Teamfight Tactics (Set 19) trên Windows: t�
 - **Log & debug cực chi tiết:** `data/logs/app.log`, `data/sessions/<trận>/actions.jsonl`, ảnh `auto-*.jpg`.
 - **Lịch sử ván + bài học tích luỹ:** mỗi ván (#1, #2…) có `match.json`, `events.jsonl`, `INDEX.md`, `LESSONS.md`; setup ván mới bằng 1 lệnh.
 - **Chống đầy ảnh vô hạn:** media GC tự xoá ảnh cũ (mặc định 300 ảnh / 200MB / 7 ngày).
+- **Tiết kiệm token:** giãn nhịp gọi vision theo màn hình (combat 6s, carousel 2.5s, other 3.5s, planning theo đồng hồ) và bỏ qua gọi AI nếu ảnh không đổi.
 
 ## Yêu cầu
 
