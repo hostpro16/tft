@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+    <title>TFT Quân Sư</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo">♟</span>
+          <span>TFT Quân Sư</span>
+        </div>
+        <div class="top-right">
+          <span id="readyPill" class="pill pill-idle">CHƯA NẠP</span>
+          <button id="btnCollapse" class="icon-btn" title="Thu gọn / mở rộng">▴</button>
+          <button id="btnHide" class="icon-btn" title="Ẩn (F7)">–</button>
+        </div>
+      </header>
+
+      <div id="kbline" class="kbline">Chưa có kho tri thức</div>
+
+      <section class="auto-box">
+        <button id="btnAuto" class="btn btn-auto" title="Tự chơi: tự chụp, tự quyết, tự click (F10 để bật/tắt)">
+          <span>▶ Auto-play</span><kbd>F10</kbd>
+        </button>
+        <div id="autoStatus" class="auto-status">Chưa bật — vào trận rồi bấm Auto-play hoặc F10</div>
+        <div id="progress" class="progress hidden">
+          <span class="spinner"></span>
+          <span id="progressText" class="progress-text"></span>
+          <button id="btnCancelScout" class="mini hidden" title="Dừng khẩn cấp (F10)">Dừng</button>
+        </div>
+      </section>
+
+      <div id="scoutBanner" class="scout-banner hidden">
+        <div class="scout-title">👁 Đang soi lobby…</div>
+        <div id="scoutList" class="scout-list"></div>
+      </div>
+
+      <div id="report" class="report hidden"></div>
+
+      <main id="content" class="content">
+        <div class="empty">
+          <div class="empty-title">Sẵn sàng nè anh</div>
+          <div class="steps">Vào trận rồi bấm <b>▶ Auto-play</b> (<b>F10</b>) — em tự chụp, tự quyết, tự click. Bấm <b>F10</b> lần nữa để dừng khẩn cấp.</div>
+        </div>
+      </main>
+
+      <details class="manual">
+        <summary>Thủ công (F5 · F8 · F9 · F6)</summary>
+        <div class="buttons">
+          <button id="btnSync" class="btn btn-sync" title="Khảo sát lại kho tri thức MetaTFT (F5)">
+            <span>🔄 Nạp tri thức</span><kbd>F5</kbd>
+          </button>
+          <button id="btnAnalyze" class="btn btn-primary" title="Phân tích màn hình hiện tại (F8)">
+            <span>🎯 Phân tích</span><kbd>F8</kbd>
+          </button>
+          <button id="btnScout" class="btn btn-ghost" title="Soi bàn đối thủ đang xem (F9)">
+            <span>👁 Soi lobby</span><kbd>F9</kbd>
+          </button>
+          <button id="btnNew" class="btn btn-ghost" title="Bắt đầu trận mới (F6)">
+            <span>🆕 Trận mới</span><kbd>F6</kbd>
+          </button>
+        </div>
+      </details>
+
+      <footer class="footer">
+        <span id="modelLine" title="Nơi nhận ảnh chụp của anh">Đang kiểm tra nơi nhận ảnh…</span>
+        <span class="footer-keys">F10 bật/dừng · F7 ẩn</span>
+      </footer>
+    </div>
+    <script src="./renderer.js"></script>
+  </body>
+</html>

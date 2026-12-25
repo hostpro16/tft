@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadKb } from "../src/kb.mjs";
+import { runAutoplayLoop } from "../src/autoplay-runner.mjs";
+
+const kb = loadKb();
+const adviceFor = (units = []) => ({ frame: { candidates: [{ compId: null, name: "Test", units }] }, augment: null, header: { stage: 1, roundId: "1-2" } });
+const planning = (over = {}) => ({ screenType: "planning", roundId: "1-2", stage: 1, level: 3, gold: 10, hp: 100, shop: [], bench: [], board: [], items: [], augmentsOffered: [], ...over });
+const quietLog = { step() {}, ok() {}, info() {}, warn() {}, fail() {} };
+
+function scripted(states) {
+  let i = 0;
+  const acts = [];
+  return {
+    acts,
+    capture: async () => "shot.jpg",
+    analyze: async () => {
+      const s = states[Math.min(i++, states.length - 1)];
+      return { state: s.state, advice: s.advice || adviceFor(s.units || []) };
+    },
+    act: async (action) => { acts.push(action); return { ok: true, delayMs: 0 }; },
+    locateAugment: async () => [],
+  };
+}
+
+test("loop plans a buy, executes one click, then stops when the game ends", async () => {
+  const deps = scripted([
+    { state: planning({ shop: [{ name: "Briar" }] }), units: ["Briar"] },
+    { state: planning({ gameEnded: true }) },
+  ]);
+  const progress = [];
+  const res = await runAutoplayLoop({ signal: new AbortController().signal, kb, ...deps, sleep: async () => {}, log: quietLog, onProgress: (t) => progress.push(t) });
+  assert.equal(res.stopped, true);
+  assert.equal(res.iterations, 2);
+  assert.deepEqual(deps.acts.map((a) => [a.type, a.shopIndex, a.name]), [["buy", 0, "Briar"]]);
+  assert.ok(progress.some((p) => /Briar/.test(p)));
+});
+
+test("loop waits for combat without acting and keeps going", async () => {
+  const deps = scripted([
+    { state: planning({ screenType: "combat", gold: 20 }) },
+    { state: planning({ gameEnded: true }) },
+  ]);
+  const sleeps = [];
+  const res = await runAutoplayLoop({ signal: new AbortController().signal, kb, ...deps, sleep: async (ms) => sleeps.push(ms), log: quietLog });
+  assert.equal(deps.acts.length, 0);
+  assert.equal(res.stopped, true);
+  assert.ok(sleeps.includes(1500));
+});
+
+test("aborting during capture stops before analyze or any input", async () => {
+  const controller = new AbortController();
+  let analyzed = false;
+  const acts = [];
+  const res = await runAutoplayLoop({
+    signal: controller.signal,
+    kb,
+    log: quietLog,
+    sleep: async () => {},
+    capture: async () => { controller.abort("user-stop"); return "shot.jpg"; },
+    analyze: async () => { analyzed = true; return { state: planning({ gameEnded: true }), advice: adviceFor() }; },
+    act: async (a) => { acts.push(a); return {}; },
+    locateAugment: async () => [],
+  });
+  assert.equal(analyzed, false);
+  assert.equal(acts.length, 0);
+  assert.equal(res.stopped, false);
+});
+
+test("a capture error is logged and the loop keeps trying", async () => {
+  let calls = 0;
+  const failures = [];
+  const res = await runAutoplayLoop({
+    signal: new AbortController().signal,
+    kb,
+    log: { ...quietLog, fail: (...a) => failures.push(a) },
+    sleep: async () => {},
+    capture: async () => { calls++; if (calls === 1) throw new Error("capture boom"); return "shot.jpg"; },
+    analyze: async () => ({ state: planning({ gameEnded: true }), advice: adviceFor() }),
+    act: async () => ({}),
+    locateAugment: async () => [],
+  });
+  assert.equal(failures.length, 1);
+  assert.equal(res.stopped, true);
+  assert.equal(calls, 2);
+});
+
+test("an augment action passes the offered names to locateAugment and clicks the returned card", async () => {
+  const acts = [];
+  const located = [];
+  let n = 0;
+  await runAutoplayLoop({
+    signal: new AbortController().signal,
+    kb,
+    log: quietLog,
+    sleep: async () => {},
+    capture: async () => "aug.jpg",
+    analyze: async () => {
+      n++;
+      if (n > 1) return { state: planning({ gameEnded: true }), advice: adviceFor() };
+      return {
+        state: planning({ screenType: "augment_choice", augmentsOffered: [{ name: "Cursed Crown" }, { name: "All That Shimmers" }, { name: "Calculated Loss" }] }),
+        advice: { frame: { candidates: [] }, augment: { picks: [{ name: "All That Shimmers", verdict: "pick", why: "tier S" }] }, header: {} },
+      };
+    },
+    locateAugment: async (_shot, names) => { located.push(names); return [{ index: 1, x: 512, y: 500 }]; },
+    act: async (a) => { acts.push(a); return {}; },
+  });
+  assert.equal(acts.length, 1);
+  assert.equal(located[0].length, 3);
+  assert.equal(acts[0].type, "augment");
+  assert.equal(acts[0].index, 1);
+  assert.ok(acts[0].x === 512 && acts[0].y === 500);
+});
+
+test("runner remembers a placement so the next iteration equips an item onto that slot", async () => {
+  const acts = [];
+  let n = 0;
+  const carry = "Briar";
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: [carry], carry: { name: carry } }] }, augment: null, header: { stage: 2, roundId: "2-3" } };
+  await runAutoplayLoop({
+    signal: new AbortController().signal,
+    kb,
+    log: quietLog,
+    sleep: async () => {},
+    capture: async () => "shot.jpg",
+    analyze: async () => {
+      n++;
+      if (n === 1) return { state: planning({ roundId: "2-3", stage: 2, level: 4, gold: 0, shop: [], board: [], bench: [{ name: carry }], items: ["Giant's Belt"] }), advice };
+      if (n === 2) return { state: planning({ roundId: "2-3", stage: 2, level: 4, gold: 0, shop: [], board: [{ name: carry }], bench: [], items: ["Giant's Belt"] }), advice };
+      return { state: planning({ gameEnded: true }), advice };
+    },
+    act: async (a) => {
+      acts.push(a);
+      if (a.type === "place") return { ok: true, delayMs: 0, placement: { name: a.name, boardSlot: 5 } };
+      return { ok: true, delayMs: 0 };
+    },
+    locateAugment: async () => [],
+  });
+  assert.deepEqual(acts.map((a) => a.type), ["place", "equip"]);
+  assert.equal(acts[1].boardSlot, 5);
+  assert.equal(acts[1].targetName, carry);
+});
+
+test("runner advances the scout opponent index and cooldown after scouting", async () => {
+  const acts = [];
+  let n = 0;
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: [] }] }, augment: null, scout: { need: true, reason: "test" }, header: { stage: 3, roundId: "3-2" } };
+  await runAutoplayLoop({
+    signal: new AbortController().signal,
+    kb,
+    log: quietLog,
+    sleep: async () => {},
+    capture: async () => "shot.jpg",
+    analyze: async () => {
+      n++;
+      if (n <= 2) return { state: planning({ roundId: "3-2", stage: 3, level: 6, gold: 0, hp: 100, board: [{ name: "x" }], planningTimeLeftSec: 25 }), advice };
+      return { state: planning({ gameEnded: true }), advice };
+    },
+    act: async (a) => { acts.push(a); return { ok: true, delayMs: 0 }; },
+    locateAugment: async () => [],
+  });
+  assert.equal(acts.length, 1);
+  assert.equal(acts[0].type, "scout");
+  assert.equal(acts[0].opponentIndex, 0);
+});

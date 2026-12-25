@@ -1,0 +1,27 @@
+{
+  "name": "tft-advisor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TFT quân sư: chụp màn hình, đọc trận, gợi ý bước tiếp theo dựa trên kho tri thức MetaTFT",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "sync": "node scripts/sync-meta.mjs",
+    "sync:force": "node scripts/sync-meta.mjs --force",
+    "test": "node scripts/run-tests.mjs",
+    "logs": "node scripts/show-log.mjs 80",
+    "logs:err": "node scripts/show-log.mjs 80 ERROR",
+    "smoke": "node scripts/smoke-electron.mjs",
+    "smoke:pipeline": "node scripts/smoke-pipeline.mjs",
+    "check": "node --check src/main.mjs && node --check src/advisor.mjs && node --check src/vision.mjs && node --check src/opencode.mjs && node --check src/openrouter.mjs && node --check src/timeline.mjs && node --check src/kb.mjs && node --check src/run-guard.mjs && node --check src/capture-plan.mjs && node --check src/window-bounds.mjs && node --check src/action-safety.mjs && node --check src/game-layout.mjs && node --check src/input-win.mjs && node --check src/autoplay.mjs && node --check src/autoplay-plan.mjs && node --check src/preload.cjs && node --check scripts/sync-meta.mjs && node --check src/media-gc.mjs && node --check src/history.mjs && node --check scripts/history.mjs && node --check src/autoplay-runner.mjs",
+    "match:new": "node scripts/setup-match.mjs",
+    "history": "node scripts/history.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  }
+}

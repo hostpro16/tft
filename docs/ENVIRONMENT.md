@@ -1,0 +1,56 @@
+# ENVIRONMENT — Môi trường chạy
+
+Cập nhật lần đầu: 2026-12-25.
+
+## Máy & công cụ
+
+| Thành phần | Giá trị |
+|---|---|
+| OS | Windows (win32), PowerShell 7.6.11 |
+| Thư mục làm việc | `C:\Dev\tft` (chưa phải git repo) |
+| Node.js | v24.22.1 (có `fetch` built-in, `node:test`) |
+| npm | 11.19.1 |
+| Python | 3.12.10 (chưa dùng; tool viết bằng Node/Electron) |
+| git | 2.53.0.windows.2 |
+| Electron | devDependency `^45.8.2` (cài trong `node_modules`) |
+| koffi | dependency `^3.5.1` (FFI gọi `user32.dll` cho auto-play: click/key/focus) |
+
+## Nguồn suy nghĩ: OpenCode CLI local (+ OpenRouter fallback)
+
+- `opencode v2.6.7` (binary: `C:\Users\hostp\AppData\Roaming\npm\node_modules\@opencode\cli\bin\opencode.exe`).
+- Tool gọi `opencode run --format json --model <model> --file <jpg> "<prompt>"` (`src/opencode.mjs`).
+- Thực tế đo 25/12/2026: model free OpenCode hay bị `429 Free usage limit reached`; `deploy/deepseek-v4.1-flash-1214` (chính em) lúc nhanh (~6s) lúc treo >25s. Vì vậy khi có `OPENROUTER_API_KEY` (biến **Machine-level**, SET sẵn trên máy) tool gọi thẳng OpenRouter `google/gemini-3.1-flash-lite` (~1.2–1.6s, ~$0.0005/lượt) làm đường chính; OpenCode CLI models là fallback (cooldown model lỗi). Không cần anh ViAn tự tạo key nào.
+- Provider `google/*` (Gemini) trong OpenCode trả 403 `Permission denied on the service` → không dùng.
+
+## Biến môi trường (chỉ trạng thái — KHÔNG BAO GIỜ in giá trị)
+
+Kiểm tra ngày 2026-12-25 (các biến này là của harness, **tool không dùng**):
+
+| Biến | Trạng thái | Ghi chú |
+|---|---|---|
+| `GEMINI_API_KEY` | SET (39 ký tự) | Gọi Google trả 403 → không dùng |
+| `OPENROUTER_API_KEY` | SET (73 ký tự) | **Đang dùng** cho đường vision OpenRouter (`google/gemini-3.1-flash-lite`, ưu tiên; fallback OpenCode CLI). Không bao giờ in giá trị key |
+| `DEEPSEEK_API_KEY` | SET (35 ký tự) | Không dùng |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | EMPTY | — |
+
+Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
+
+- Không `cat`/`read` file chứa secret; không chạy `env`/`printenv`/`Get-ChildItem Env:`.
+- Cần kiểm tra thì chỉ in SET/EMPTY + độ dài + 8 ký tự hash SHA256.
+
+## Biến môi trường của tool (tùy chọn)
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `TFT_VISION_MODEL` | `opencode/deepseek-v4.1-flash-free` | model OpenCode đọc ảnh/viết lời khuyên |
+| `TFT_OPENCODE_BIN` | tự tìm `%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe` | binary opencode |
+| `TFT_USE_NARRATIVE` | `1` | `0` = tắt OpenCode viết lời khuyên |
+| `TFT_KB_DIR` | `data/kb` | thư mục kho tri thức |
+| `TFT_SMOKE` | — | `1` = Electron tự thoát sau khi load (smoke test) |
+
+## Lưu ý khi chạy
+
+- Shell bị chặn quyền truy cập ngoài `C:\Dev\tft` (permission.rejected). Cần file ngoài thì copy vào workspace trước (ảnh filter đã copy vào `docs/assets/filter-1.png`).
+- Game nên để **Borderless / Windowed** để overlay Electron nằm đè lên được (fullscreen exclusive có thể làm overlay biến mất hoặc ảnh chụp bị đen).
+- `npm install` có thể thiếu binary Electron → chạy `node node_modules/electron/install.js` (đã tải bù, `node_modules/electron/dist/electron.exe` tồn tại).
+- Đã smoke test: `node scripts/smoke-electron.mjs` → exit 0, log `[smoke] renderer loaded; kb=19.2b`.

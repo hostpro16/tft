@@ -1,0 +1,50 @@
+# DECISIONS — Những chỗ quan trọng cần quyết định
+
+> Đánh dấu: ⚠️ = **cần anh ViAn chốt** (em đang dùng mặc định tạm để làm tiếp) · ★★★ = quyết định trong game, ảnh hưởng cả trận.
+> Khi anh chốt cái nào thì ghi `✅ [ngày] quyết định` vào dòng đó.
+
+## A. Quyết định kỹ thuật / sản phẩm (đang chờ anh ViAn)
+
+| # | Chỗ cần quyết định | Mặc định em đang làm | Ảnh hưởng |
+|---|---|---|---|
+| A1 | ⚠️ Nền tảng & hiển thị | **Electron overlay** nổi trên game (Windows), khung ~470px bên phải | Muốn cửa sổ trình duyệt / terminal thì báo |
+| A2 | ⚠️ **Nguồn suy nghĩ** | OpenCode CLI (model `deploy/*` + `opencode/*-free`) là não chính; khi OpenCode lỗi/quota thì fallback OpenRouter `google/gemini-3.1-flash-lite` (~1.5s/lượt) bằng `OPENROUTER_API_KEY` có sẵn trong máy (không cần anh tạo key). Đổi model: `TFT_VISION_MODELS`, `TFT_OPENROUTER_MODELS` | Anh muốn bắt buộc chỉ OpenCode (chờ quota free reset) hay dùng fallback OpenRouter cho nhanh? Mặc định: fallback bật |
+| A3 | ⚠️ Hotkey | `F5` nạp tri thức · `F8` phân tích · `F9` soi lobby · `F6` trận mới · `F7` ẩn/hiện | Có trùng phím anh hay bấm không? |
+| A4 | ⚠️ Tên tướng/augment hiển thị | **Tiếng Anh** như MetaTFT; lời khuyên tiếng Việt | Client tiếng Việt có thể ghi tên khác |
+| A5 | ⚠️ **Tự soi lobby** | App tự chụp định kỳ (~2.6s/lần, tối đa 5 lần/24s) khi anh **tự bấm qua bàn đối thủ**; app không tự click vào game | Anh có muốn app tự click avatar đối thủ (inject input — rủi ro ToS/ban)? Mặc định: **KHÔNG** |
+| A6 | ⚠️ Chốt đội hình | Từ 3-2 tool chốt **1 comp chính** + 2 dự phòng; bị ≥2 người tranh thì tự pivot | Anh muốn chỉ đưa top 3 để tự chọn? |
+| A7 | ⚠️ Lưu ảnh chụp | Có lưu ảnh trong `data/sessions/<trận>/` (giữ 10 ảnh mới nhất, tự xoá session > 5 ngày) để debug đọc ảnh | Muốn xoá ngay sau khi phân tích? |
+| A8 | ⚠️ Ghi đồng hồ trên màn hình | Có đọc `planningTimeLeftSec` nếu thấy trong ảnh và ghi log để hiệu chỉnh `TIMELINE.md` | Cần đo thêm vài trận để chốt bảng giây/phút |
+| A9 | ⚠️ Filter MetaTFT | Đúng ảnh `docs/assets/filter-1.png`: Ranked · patch mới nhất · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational | Muốn đổi theo rank thật / 7 ngày / server VN? |
+| A10 | ⚠️ Ngôn ngữ overlay | Tiếng Việt (persona "em" – "anh ViAn") | — |
+| A11 | ⚠️ Thời điểm bấm nút | Anh hay bấm **đầu trận** (stage 1/2-1): lúc đó tool lo tempo + augment #1, **chưa** tự soi lobby (không cần). Từ 2-2 trở đi mới auto-soi | Nếu anh muốn auto-soi cả ở 2-1 thì báo |
+| A12 | ⚠️ Nút "Nạp tri thức" trước khi chơi | Có, F5/bấm nút → sync lại toàn bộ KB → báo **có gì mới** → hiện **READY** mới vào trận | Nếu KB cũ > 1 giờ, pill hiện "READY (cũ)" nhắc nạp lại |
+
+## B. Quyết định trong game — ★★★ (tool PHẢI trả lời đúng ở các mốc này)
+
+| Mốc | Giờ ~ | Quyết định | Vì sao cả trận |
+|---|---|---|---|
+| **2-1 · Augment #1** | ~4:00 | Chọn 1 trong 3 augment | **Quyết định cả trận**: không hoàn tác; định hình hướng chơi (econ / tempo / trait / carry). Rarity quyết định "chốt sớm hay linh hoạt" |
+| **3-2 · Augment #2** | ~12:00 | Chọn augment commit + chốt hướng | Cơ hội cuối để đổi hướng; lvl 6 |
+| **4-1** | ~18:00 | Lên cấp hay roll? Bao nhiêu vàng? | Stage quyết định; hết vàng là hết cơ hội sửa |
+| **4-2 · Augment #3** | ~19:00 | Augment power spike ngay | Không còn thời gian cho augment "chờ 10 vòng" |
+| Scout trước khi chốt | 2-2, 3-2, 4-1, 4-2, 5-1 | Tránh comp bị tranh | 8 người dùng chung pool tướng |
+
+> Chi tiết từng mốc, giờ ước tính, lịch vòng Set 19: `TIMELINE.md`. Luồng tool: `FLOW.md`.
+
+## C. Đã chốt
+
+- ✅ 2026-12-25 (đổi hướng, anh ViAn xác nhận): **Auto-play toàn phần** — tool được phép inject chuột/phím vào game để tự chơi hết một ván, dùng **koffi FFI + SendInput/user32.dll**, có nút Dừng khẩn cấp (F10 / nút Dừng). Anh ViAn đã được cảnh báo rủi ro ToS/ban của Riot và chấp nhận. Vẫn không đọc bộ nhớ game, không sửa file game.
+- ✅ 2026-12-25: **Log cực kỳ chi tiết** mọi bước auto-play (`data/logs/app.log` + `data/sessions/<trận>/actions.jsonl`) để debug.
+- ~~2026-12-25: Tool là quân sư, không tự chơi / không inject chuột phím.~~ (đã thay bằng quyết định auto-play ở trên)
+- ✅ 2026-12-25: Data từ API công khai MetaTFT, filter theo ảnh `1.png`.
+- ✅ 2026-12-25: **Timeline giây/phút là gốc** của logic quân sư.
+- ✅ 2026-12-25: `AGENTS.md` làm chỉ mục, kiến thức ghi vào `docs/`.
+- ✅ 2026-12-25: **OpenCode là nguồn suy nghĩ** (đọc ảnh + viết lời khuyên), không dùng API key.
+- ✅ 2026-12-25: Quy trình: **Nạp tri thức → READY → vào trận → bấm Phân tích**; tool tự đọc vòng, tự biết cần lưu ý gì, tự quyết & tự soi lobby nếu cần rồi mới tư vấn.
+- ✅ 2026-12-25: **Ghi lịch sử từng ván (#1, #2…)** (`data/history/INDEX.md`, `match.json`, `events.jsonl`, `actions.jsonl`) + **bài học tích luỹ** (`LESSONS.md`, `lessons.jsonl`); agent phiên sau đọc để ván sau ít lỗi hơn.
+- ✅ 2026-12-25: **Setup ván mới bằng 1 lệnh** (`npm run match:new` / `scripts/setup-match.mjs` + marker `data/next-match.json`); app đang mở tự nhận không cần restart. Trigger với agent: "setup ván mới đi, tôi chuẩn bị vào trận này".
+- ✅ 2026-12-25: **Chống đầy ảnh vô hạn**: media GC mặc định 300 ảnh / 200MB / 7 ngày (env `TFT_MEDIA_MAX_FILES`, `TFT_MEDIA_MAX_MB`, `TFT_MEDIA_MAX_AGE_DAYS`); mỗi session giữ 10 ảnh mới nhất; history giữ tối đa 100 ván.
+- ✅ 2026-12-25: **Overlay nhỏ gọn**: mặc định 340px, tự thu ~300×126px khi auto-play, nút ▾ mở rộng; nút thủ công gom vào mục "Thủ công" ẩn.
+- ✅ 2026-12-25: **Điều khiển chuẩn**: regex tên game phân biệt hoa/thường (bỏ overlay `TFT Quân Sư` & `tft - File Explorer`), bỏ qua cửa sổ minimize, quy đổi toạ độ model theo rect cửa sổ game thật, ưu tiên toạ độ augment đã canh, verifyAction dừng sau 4 hành động vô hiệu liên tiếp.
+- ✅ 2026-12-25: **Debug bằng log là bắt buộc**: agent đọc `docs/DEBUG.md` trước khi sửa; log `app.log` + `actions.jsonl` + ảnh `auto-*.jpg`; chạy thật > test giả (`TFT_AUTOPLAY_DRY=1` để thử không click).

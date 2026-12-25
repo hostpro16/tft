@@ -1,0 +1,14 @@
+node_modules/
+data/sessions/
+data/logs/
+data/history/
+data/next-match.json
+data/layout.json
+.tmp-img/
+.tmp-review/
+*.log
+.env
+.env.*
+*.local
+dist/
+out/

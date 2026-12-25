@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadKb } from "../src/kb.mjs";
+import { planAutoplay } from "../src/autoplay-plan.mjs";
+
+const kb = loadKb();
+const comp = kb.activeComps.find((c) => c.units.length >= 3) || kb.activeComps[0];
+const names = comp.units.map((u) => u.name);
+const adviceFor = (over = {}) => ({
+  finalComp: null,
+  frame: { candidates: [{ compId: String(comp.id), name: comp.name, units: names, carry: { name: names[0] } }] },
+  augment: null,
+  scout: { need: false },
+  header: { stage: 2, roundId: "2-3" },
+  ...over,
+});
+const stateOf = (over = {}) => ({
+  screenType: "planning", roundId: "2-3", stage: 2, level: 4, gold: 20, hp: 90,
+  shop: [], board: [], bench: [], items: [], augmentsOffered: [], augmentsOwned: [], traits: [], scoutedPlayer: null,
+  ...over,
+});
+
+test("planning buys target-comp shop units, clamps to 3 actions and bench space", () => {
+  const actions = planAutoplay({ state: stateOf({ board: [{ name: names[0] }], gold: 50, shop: [names[0], names[1], names[2], "UnknownUnit"].map((n) => ({ name: n })) }), advice: adviceFor(), kb });
+  assert.equal(actions.length, 3);
+  assert.deepEqual(actions.map((x) => x.type), ["buy", "buy", "buy"]);
+  assert.equal(actions[0].name, names[0]);
+  assert.ok(actions[0].reason.includes("comp mục tiêu"));
+});
+
+test("planning skips buys when bench is full or gold would fall under the stage-3 reserve", () => {
+  const bench = Array.from({ length: 9 }, () => ({ name: "Fodder", star: 1, items: [] }));
+  const full = planAutoplay({ state: stateOf({ bench, shop: [{ name: names[0] }] }), advice: adviceFor(), kb });
+  assert.ok(full.every((x) => x.type !== "buy"));
+
+  const poor = planAutoplay({ state: stateOf({ stage: 3, roundId: "3-1", gold: 4, shop: [{ name: names[0] }] }), advice: adviceFor(), kb });
+  assert.ok(poor.every((x) => x.type !== "buy"));
+});
+
+test("planning places a wanted bench unit onto the board when there is room", () => {
+  const actions = planAutoplay({
+    state: stateOf({ board: [], bench: [{ name: names[1] }, { name: names[0] }] }),
+    advice: adviceFor(), kb,
+  });
+  assert.equal(actions[0].type, "place");
+  assert.equal(actions[0].benchIndex, 0);
+  assert.equal(actions[0].boardSlot, 0);
+  assert.equal(actions[0].name, names[1]);
+});
+
+test("planning does not place more units than the current level", () => {
+  const board = Array.from({ length: 4 }, () => ({ name: names[0] }));
+  const actions = planAutoplay({ state: stateOf({ level: 4, board, bench: [{ name: names[1] }] }), advice: adviceFor(), kb });
+  assert.ok(actions.every((x) => x.type !== "place"));
+});
+
+test("planning equips an unassigned item onto the carry we already placed", () => {
+  const actions = planAutoplay({
+    state: stateOf({ level: 4, board: [{ name: names[0] }], items: ["Giant's Belt"] }),
+    advice: adviceFor({ finalComp: { compId: comp.id, levelling: "Standard", rollLevel: 7, carry: { name: names[0] }, units: names.map((n) => ({ name: n })) } }),
+    kb,
+    memory: { placements: { [names[0].toLowerCase()]: 2 } },
+  });
+  assert.equal(actions[0].type, "equip");
+  assert.equal(actions[0].itemSlot, 0);
+  assert.equal(actions[0].boardSlot, 2);
+  assert.equal(actions[0].targetName, names[0]);
+});
+
+test("planning buys XP when below the benchmark level with enough gold", () => {
+  const actions = planAutoplay({ state: stateOf({ roundId: "2-5", stage: 2, level: 4, gold: 40, shop: [] }), advice: adviceFor({ frame: { candidates: [] } }), kb });
+  assert.equal(actions[0].type, "buyXp");
+  assert.match(actions[0].reason, /Lên cấp 5/);
+});
+
+test("augment choice picks the advised augment by name and waits if it cannot match", () => {
+  const offered = [{ name: "Calculated Loss" }, { name: "Cursed Crown" }, { name: "All That Shimmers" }];
+  const advice = adviceFor({ augment: { picks: [{ name: "Cursed Crown", verdict: "pick", reason: "ok", why: "tier S" }] } });
+  const actions = planAutoplay({ state: stateOf({ screenType: "augment_choice", augmentsOffered: offered }), advice, kb });
+  assert.deepEqual(actions.map((x) => [x.type, x.index, x.name]), [["augment", 1, "Cursed Crown"]]);
+
+  const nomatch = planAutoplay({ state: stateOf({ screenType: "augment_choice", augmentsOffered: offered }), advice: adviceFor(), kb });
+  assert.equal(nomatch[0].type, "wait");
+});
+
+test("low HP and full econ both trigger reroll; carousel asks the runner to pick and scout asks to leave", () => {
+  const low = planAutoplay({ state: stateOf({ roundId: "4-1", stage: 4, level: 7, hp: 20, gold: 30 }), advice: adviceFor({ header: { stage: 4, roundId: "4-1" } }), kb });
+  assert.equal(low[0].type, "reroll");
+  assert.match(low[0].reason, /Máu thấp/);
+
+  const rich = planAutoplay({ state: stateOf({ roundId: "4-2", stage: 4, level: 8, hp: 80, gold: 55 }), advice: adviceFor(), kb });
+  assert.equal(rich[0].type, "reroll");
+
+  assert.equal(planAutoplay({ state: stateOf({ screenType: "carousel" }), advice: adviceFor(), kb })[0].type, "carousel");
+  assert.equal(planAutoplay({ state: stateOf({ screenType: "scout" }), advice: adviceFor(), kb })[0].type, "leaveScout");
+  assert.equal(planAutoplay({ state: stateOf({ screenType: "combat" }), advice: adviceFor(), kb })[0].type, "wait");
+});
+
+test("planning scouts the lobby when advisor asks, has time and cooldown passed", () => {
+  const s = stateOf({ stage: 3, roundId: "3-2", board: [{ name: names[0] }], bench: [], shop: [], gold: 30, level: 6, planningTimeLeftSec: 20 });
+  const actions = planAutoplay({ state: s, advice: adviceFor({ scout: { need: true, reason: "chưa soi" } }), kb, memory: { lastScoutAt: 0, nextOpponent: 2 }, now: 100000 });
+  assert.equal(actions[0].type, "scout");
+  assert.equal(actions[0].opponentIndex, 2);
+
+  const recent = planAutoplay({ state: s, advice: adviceFor({ scout: { need: true, reason: "chưa soi" } }), kb, memory: { lastScoutAt: 90000, nextOpponent: 2 }, now: 100000 });
+  assert.notEqual(recent[0].type, "scout");
+
+  const urgent = planAutoplay({ state: { ...s, planningTimeLeftSec: 6 }, advice: adviceFor({ scout: { need: true } }), kb, memory: {}, now: 100000 });
+  assert.notEqual(urgent[0].type, "scout");
+});
+
+test("game end or too many non-TFT screens stops auto-play instead of clicking blindly", () => {
+  assert.equal(planAutoplay({ state: stateOf({ gameEnded: true }), advice: adviceFor(), kb })[0].type, "stop");
+  assert.equal(planAutoplay({ state: stateOf({ screenType: "other" }), advice: adviceFor(), kb, memory: { otherStreak: 5 } })[0].type, "stop");
+  assert.equal(planAutoplay({ state: stateOf({ screenType: "other" }), advice: adviceFor(), kb, memory: { otherStreak: 2 } })[0].type, "wait");
+});
