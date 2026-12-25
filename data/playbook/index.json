@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T21:44:12.911Z",
+  "updatedAt": "2026-12-25T21:45:03.225Z",
   "patch": "19.2b",
   "comps": {
     "431004": {
@@ -86,7 +86,7 @@
           "note": "Nhà khác chơi Cổ Điển cướp Thresh 2★ → giữ tiền đợi họ bị loại → Thresh về chợ → mới xoay bài tìm tướng."
         }
       ],
-      "contested": "Khi có nhà khác chơi Cổ Điển và giữ Thresh/Jhin: KHÔNG dốc hết vàng roll tranh; giữ tiền chờ đối thủ máu thấp bị loại để tướng trả lại pool rồi mới xoay bài tìm 2★ (Ván #4: đợi nhà Cổ Điển kia bị loại mới roll ra Thresh)."
+      "contested": "Khi có nhà khác chơi Cổ Điển và giữ Thresh/Jhin: KHÔNG dốc hết vàng roll tranh; giữ tiền chờ đối thủ máu thấp bị loại để tướng trả lại pool rồi mới xoay bài tìm 2★. Ngay sau khi nhà đó bị loại, pool 4-cost sạch → xoay bài mạnh để lên 2★ Thresh/Jhin dễ dàng, hoàn thiện board (Ván #4)."
     },
     "431022": {
       "name": "Trickshot · Draven · Kai'Sa",

@@ -183,3 +183,5 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - Chốt hướng từ đầu: lõi **Bừa Bộn (Cluttered Mind)** lấp bench 9/9 → +3 XP/vòng (fast 8) + tướng Cổ Điển đầu game → chốt **Cổ Điển**. Tempo Fast 8 @ 4-1, lv9 @ 5-5, giữ HP 52 suốt stage 4; tranh Thresh với nhà Cổ Điển khác → giữ tiền đợi họ bị loại rồi mới roll.
 - Đã thêm 8 bài học vào `data/history/LESSONS.md` (7 win-pattern + 1 tool-fix... chi tiết trong lessons.jsonl) và comp `431004` vào `data/playbook/`.
 - Tool đã vá sau ván: `scripts/analyze-learn.mjs` import HISTORY_DIR + recompute metrics; `toLayoutNorm()` trong `src/learn-recorder.mjs` (window→layout); `src/main.mjs` race stopLearn; `history.mjs result` finalize match. Test 124/124 pass.
+
+- **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.

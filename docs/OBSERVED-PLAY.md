@@ -35,3 +35,5 @@
 - **Đội hình cuối:** Cổ Điển 4–6 + Jazz 3 (Galio/Lucian/Bard/Smeech) + Encore 2 (Jhin/Lucian) + Hát Chính 2 (Thresh/Galio) + Pháp Sư 2 (Mel/Vladimir) + Vệ Sĩ 2 (Nasus/K'Sante). Đồ: Jhin = Infinity Edge + Last Whisper + Deathblade/Giant Slayer; Thresh = Gargoyle Stoneplate + Spirit Visage + Crownguard; Mel = Morellonomicon + Spear of Shojin + Void Staff; Vladimir = Blue Buff + Morellonomicon.
 - **Playbook:** đã thêm comp `431004` Classical · Thresh vào `data/playbook/index.json` + `PLAYBOOK.md`.
 - **Tool fixes:** `analyze-learn.mjs` import đúng + tự tính lại metrics; `toLayoutNorm()` quy đổi toạ độ window→layout (xpClicks 0→25); race `stopLearn` (learnMaybeShot/Snapshot) đã vá; `history.mjs result` tự finalizeMatch.
+
+- **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.

@@ -25,3 +25,4 @@ Cập nhật: 2026-12-25T21:43:49.618Z · Nguồn: **Ván #4 Học chơi — H�
 - **Vị trí:** tank hàng trên giữa; carry Jhin/Lucian góc sau. Giữ Ấn Cổ Điển nếu có để mở mốc 6.
 - **Thao tác Ván #4:** 267 click + 229 kéo + 9 phím; 25 click mua XP, 13 click xoay bài.
 - **Tranh tướng (contest):** nếu nhà khác cũng chơi Cổ Điển và cướp Thresh/Jhin 2★ → **giữ tiền**, không dốc hết vàng đấu roll; đợi đối thủ máu thấp bị loại (tướng trả lại pool) rồi mới xoay bài tìm tướng (Ván #4).
+- **Sau khi nhà tranh bị loại:** toàn bộ tướng 4 vàng họ giữ (Thresh, Jhin…) trả lại pool → **xoay bài mạnh ngay lúc này** để lên 2★ 4-cost dễ dàng rồi chốt trận (Ván #4).

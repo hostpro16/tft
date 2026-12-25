@@ -180,3 +180,5 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - **Đã vá tool sau ván:** `analyze-learn.mjs` (import HISTORY_DIR + tự recompute metrics từ raw inputs), `toLayoutNorm()` quy đổi toạ độ window→layout (xpClicks đúng 25), race `stopLearn` ở `learnMaybeShot/learnMaybeSnapshot`, `history.mjs result` finalize match. Test 124/124 pass; app đã restart bản mới.
 - **Ván kế tiếp = Ván #5** (chưa setup): khi anh nói setup ván mới → `node scripts/setup-match.mjs`; chơi xong học → `history.mjs result <id> <hạng>` → `analyze-learn.mjs <id>` → lessons + playbook.
 - **Còn TODO:** auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; trait bị đọc nhầm thành augment; carousel ưu tiên mảnh ghép theo build; bỏ qua vision combat; vision noise (round sai 6-2→5-7, board ảo, 2★/3★ luôn 0 — cần lọc/đối chiếu ảnh).
+
+- **Sau khi nhà tranh bị loại (bổ sung từ anh ViAn):** tướng 4 vàng của họ (Thresh, Jhin…) trả lại pool → lúc đó xoay bài rất dễ lên 2★ 4-cost, hoàn thiện board và chốt trận.
