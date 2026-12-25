@@ -4,8 +4,28 @@
 // Stops when plan says stop (game ended / too many non-TFT screens), on abort signal (F10), or after too many consecutive errors.
 import { planAutoplay } from "./autoplay-plan.mjs";
 import { normName } from "./kb.mjs";
+import fs from "node:fs";
+import crypto from "node:crypto";
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Adaptive wait per screen type — fewer vision calls = fewer tokens. Env-tunable. */
+export function smartDelayMs(state, actionMs = 900, env = process.env) {
+  const st = state?.screenType || "other";
+  if (st === "combat") return Math.max(1500, Number(env.TFT_AUTO_COMBAT_WAIT_MS) || 6000);
+  if (st === "carousel") return Math.max(1000, Number(env.TFT_AUTO_CAROUSEL_WAIT_MS) || 2500);
+  if (st === "other") return Math.max(1500, Number(env.TFT_AUTO_OTHER_WAIT_MS) || 3500);
+  if (st === "planning") {
+    const tl = state?.planningTimeLeftSec;
+    if (Number.isFinite(tl)) return tl > 12 ? 2200 : tl > 6 ? 1400 : 700;
+    return Math.min(Math.max(Number(actionMs) || 900, 900), 2200);
+  }
+  return Math.min(Math.max(Number(actionMs) || 900, 900), 3000);
+}
+
+function fileHash(file) {
+  try { return crypto.createHash("sha1").update(fs.readFileSync(file)).digest("hex"); } catch { return null; }
+}
 
 /**
  * @param {object} ctx
@@ -29,11 +49,16 @@ export async function runAutoplayLoop(ctx) {
   const MAX_MS = Number(process.env.TFT_AUTOPLAY_MAX_MS || 45 * 60 * 1000);
   let iterations = 0;
   let consecutiveErrors = 0;
+  let lastShotHash = null;
+  let lastState = null;
+  let skippedAi = 0;
+  let aiCalls = 0;
   const aborted = () => !!signal?.aborted || (isCurrent && !isCurrent());
   const alive = () => !aborted();
 
-  log.step("auto", "runAutoplayLoop()", "vào vòng lặp auto-play", { maxMs: MAX_MS, kbPatch: kb?.meta?.patch || null });
+  log.step("auto", "runAutoplayLoop()", "vào vòng lặp auto-play", { maxMs: MAX_MS, kbPatch: kb?.meta?.patch || null, tokenSaving: { combatWaitMs: smartDelayMs({ screenType: "combat" }), otherWaitMs: smartDelayMs({ screenType: "other" }), skipUnchanged: true } });
 
+  try {
   while (alive()) {
     if (Date.now() - startedAt > MAX_MS) return { stopped: true, reason: "quá thời gian tối đa", iterations };
     iterations++;
@@ -46,8 +71,25 @@ export async function runAutoplayLoop(ctx) {
         return { stopped: false, reason: "aborted", iterations };
       }
 
+      // ---- Token saving: if the screenshot is byte-identical and we were on a passive screen
+      // (combat/carousel/other/scout), skip the vision call completely and just wait.
+      const shotHash = fileHash(shot);
+      const prevScreen = lastState?.screenType || null;
+      const passive = ["combat", "carousel", "other", "scout"].includes(prevScreen);
+      if (shotHash && shotHash === lastShotHash && passive) {
+        skippedAi++;
+        const ms = smartDelayMs(lastState);
+        log.step(tag, "tokenSaving()", `ảnh không đổi (${prevScreen}) — bỏ qua gọi AI, chờ ${ms}ms (tiết kiệm token)`, { skippedAi, aiCalls });
+        onProgress?.(`▶ Lượt ${iterations} · ${prevScreen} không đổi — bỏ qua đọc ảnh, chờ ${(ms / 1000).toFixed(1)}s (tiết kiệm token)…`);
+        await sleep(ms);
+        continue;
+      }
+      lastShotHash = shotHash;
+
       onProgress?.(`▶ Auto-play · lượt ${iterations} — em đang đọc trận & quyết định…`);
       const { state, advice } = await analyze(shot, { signal, step: `${tag} analyze` });
+      aiCalls++;
+      lastState = state;
       if (aborted()) {
         log.info(tag, "runAutoplayLoop()", "đã dừng sau analyze (không input)", { iterations });
         return { stopped: false, reason: "aborted", iterations };
@@ -77,7 +119,10 @@ export async function runAutoplayLoop(ctx) {
           return { stopped: true, reason: action.reason, iterations };
         }
         if (action.type === "wait") {
-          await sleep(Math.min(action.ms || 900, 4500));
+          const ms = smartDelayMs(state, action.ms);
+          log.info(`${tag} plan`, "tokenSaving()", `chờ thông minh ${ms}ms (${state.screenType}${Number.isFinite(state.planningTimeLeftSec) ? `, còn ${state.planningTimeLeftSec}s` : ""}) — giảm số lần gọi vision`, { ms, screenType: state.screenType, timeLeftSec: state.planningTimeLeftSec ?? null });
+          onProgress?.(`▶ Lượt ${iterations} · chờ ${(ms / 1000).toFixed(1)}s (${state.screenType}) — tiết kiệm token…`);
+          await sleep(ms);
           break;
         }
         if (action.type === "augment") {
@@ -123,8 +168,11 @@ export async function runAutoplayLoop(ctx) {
       consecutiveErrors++;
       log.fail(tag, "runAutoplayLoop()", e, { iterations, consecutiveErrors });
       if (consecutiveErrors >= 6) return { stopped: true, reason: `quá nhiều lỗi liên tiếp (${consecutiveErrors}): ${e?.message || e}`, iterations };
-      await sleep(1500);
+      await sleep(Math.min(smartDelayMs({ screenType: "other" }), 3500));
     }
   }
   return { stopped: false, reason: "aborted", iterations };
+  } finally {
+    log.info("auto", "tokenSaving()", `tổng kết token: gọi AI ${aiCalls} lần, bỏ qua ${skippedAi} lần nhờ ảnh không đổi`, { aiCalls, skippedAi, iterations });
+  }
 }

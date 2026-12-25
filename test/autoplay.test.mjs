@@ -45,7 +45,7 @@ test("loop waits for combat without acting and keeps going", async () => {
   const res = await runAutoplayLoop({ signal: new AbortController().signal, kb, ...deps, sleep: async (ms) => sleeps.push(ms), log: quietLog });
   assert.equal(deps.acts.length, 0);
   assert.equal(res.stopped, true);
-  assert.ok(sleeps.includes(1500));
+  assert.ok(sleeps.includes(6000));
 });
 
 test("aborting during capture stops before analyze or any input", async () => {
@@ -163,4 +163,15 @@ test("runner advances the scout opponent index and cooldown after scouting", asy
   assert.equal(acts.length, 1);
   assert.equal(acts[0].type, "scout");
   assert.equal(acts[0].opponentIndex, 0);
+});
+
+import { smartDelayMs } from "../src/autoplay-runner.mjs";
+test("smartDelayMs waits longer on passive screens and respects planning time left", () => {
+  assert.equal(smartDelayMs({ screenType: "combat" }, 900, {}), 6000);
+  assert.equal(smartDelayMs({ screenType: "carousel" }, 900, {}), 2500);
+  assert.equal(smartDelayMs({ screenType: "other" }, 900, {}), 3500);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 25 }, 900, {}), 2200);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 10 }, 900, {}), 1400);
+  assert.equal(smartDelayMs({ screenType: "planning", planningTimeLeftSec: 5 }, 900, {}), 700);
+  assert.equal(smartDelayMs({ screenType: "combat" }, 900, { TFT_AUTO_COMBAT_WAIT_MS: "9000" }), 9000);
 });

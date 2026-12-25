@@ -73,6 +73,13 @@ Mọi bước vẫn chụp ảnh, vẫn gọi AI, vẫn tính policy và log `DR
 - `data/history/INDEX.md` + `LESSONS.md` — lịch sử từng ván (#1, #2…) + bài học tích luỹ cho agent phiên sau; setup ván mới bằng `node scripts/setup-match.mjs`.
 - `npm run logs` / `npm run logs:err` để xem nhanh. Lỗi ở bước nào sẽ hiện `[step] fn()` + stack.
 
+## Tiết kiệm token (không gọi vision liên tục)
+
+- `smartDelayMs()` trong `src/autoplay-runner.mjs`: combat chờ **6000ms**, carousel **2500ms**, màn `other` **3500ms**, planning theo `planningTimeLeftSec` (>12s: 2200ms, >6s: 1400ms, gấp: 700ms).
+- **Bỏ qua gọi AI nếu ảnh không đổi**: runner băm SHA1 ảnh chụp; nếu giống hệt lần trước và đang ở màn thụ động (combat/carousel/other/scout) → không gọi vision, chỉ chờ + log `tokenSaving()`.
+- Sau mỗi click/drag vẫn đọc lại ngay (delay ngắn) để verify hiệu lực; cuối phiên log ghi tổng số lần gọi AI / số lần bỏ qua.
+- Chỉnh thời gian chờ qua env `TFT_AUTO_COMBAT_WAIT_MS`, `TFT_AUTO_CAROUSEL_WAIT_MS`, `TFT_AUTO_OTHER_WAIT_MS`.
+
 ## Kiểm tra nhanh input (không click)
 
 ```powershell

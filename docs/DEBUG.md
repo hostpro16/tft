@@ -15,6 +15,8 @@
 
 Level trong `app.log`: `STEP` (vào bước), `OK` (xong), `WARN` (bất thường nhưng tiếp tục), `ERROR` (có stack), `INFO`.
 
+**Token saving (2026-12-25):** runner không gọi vision liên tục nữa — giãn nhịp theo màn hình (`smartDelayMs`: combat 6000ms, carousel 2500ms, other 3500ms, planning theo `timeLeftSec`) và **bỏ qua gọi AI khi ảnh hash giống hệt lần trước** ở màn thụ động. Log dấu hiệu: `STEP | [auto #N] tokenSaving() | ảnh không đổi (...) — bỏ qua gọi AI`, `INFO | [auto #N plan] tokenSaving() | chờ thông minh ...`, cuối phiên `INFO | [auto] tokenSaving() | tổng kết token: gọi AI X lần, bỏ qua Y lần`. Env: `TFT_AUTO_COMBAT_WAIT_MS`, `TFT_AUTO_CAROUSEL_WAIT_MS`, `TFT_AUTO_OTHER_WAIT_MS`, `TFT_AUTOPLAY_MAX_MS`.
+
 ### Lệnh đọc nhanh (PowerShell, chạy từ `C:\Dev\tft` hoặc đường dẫn tuyệt đối)
 
 ```powershell
