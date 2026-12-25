@@ -165,3 +165,20 @@ Triệu chứng → nguyên nhân → đã vá:
 | `Không nhận ra tướng "Corki"` ×40 | KB units.json thiếu Corki | TODO (chỉ cảnh báo, không chặn) |
 
 **Checklist khi auto không nhặt/không ghép đồ:** đọc `itemDetect()` trong log (slots 1/0 + lum) → xem `data/layout.json` override có đè `itemSlots` cũ không → xem ảnh mới nhất crop cột trái.
+
+## 3c. Debug chế độ Học chơi (khi anh nhắn "đang học")
+
+- Log `data/logs/app.log` lọc `learn()`:
+  - `BẮT ĐẦU HỌC CHƠI` {sessionId, matchNumber, dir, shotMs, snapMs, combatSnapMs, maxShots, vision}
+  - `snapshot` {n, roundId, screen, gold, hp, level, items, ms} — nếu lặp `vision không đọc được` → kiểm tra OpenRouter/key/foreground.
+  - `tiến độ` {inputs, clicks, drags, keys, shots, snapshots, roundId} — inputs=0 dù anh bấm → kiểm tra TFT có foreground không (chỉ ghi khi TFT foreground), hoặc `GetAsyncKeyState` lỗi (xem WARN).
+  - `ảnh chụp` {shots, trigger, file, roundId}; `chụp ảnh lỗi` → overlay/foreground.
+  - `DỪNG HỌC CHƠI` {reason, durationMs, inputs, clicks, drags, keys, xpClicks, rerollClicks, shots, snapshots, dir}.
+- Kiểm tra nhanh sau khi dừng: `node scripts/analyze-learn.mjs <sessionId> [--placement N]` → mở `data/history/<id>/learn/analysis.md`.
+- Checklist khi Học không ghi:
+  1. Overlay báo "Đang học chơi" + 2 nút đổi thành "⏹ Dừng học"/"⏹ Dừng tự chơi"?
+  2. Cửa sổ TFT đang foreground? (alt-tab sang chat thì recorder tạm ngưng ghi input — đúng thiết kế)
+  3. `data/history/<id>/learn/inputs.jsonl` tăng dòng khi bấm trong game?
+  4. `shots/` có file `shot-*.jpg` mới mỗi ~6s?
+  5. `snapshots.jsonl` có dòng mới mỗi 5s (planning) / 8s (combat)? Nếu không: kiểm tra OpenRouter + `TFT_LEARN_VISION`.
+  6. Hết trận: tự dừng khi `state.gameEnded` hoặc screenType=other 6 lần; nếu không, bấm F4/Dừng rồi ghi result.

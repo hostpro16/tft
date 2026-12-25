@@ -161,3 +161,10 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - Đã ghi 5 bài học vào `data/history/LESSONS.md` (kind observed-play) và finalize Ván #3.
 - Auto đã áp: item crop-read, combine → equip → buy → place → moveUnit (tank trên / carry góc) → buyXp (batch) → reroll không chờ 50 vàng, tempo nhanh (planning 300–1200ms, combat 3000ms).
 - TODO học tiếp: ưu tiên component theo build trong carousel/chọn đồ; auto-sell tướng rác khi bench đầy; ưu tiên lắp đồ đúng carry theo `unitItems` của comp.
+
+## Chế độ Học chơi + playbook (2026-12-25)
+
+- Đã build đủ 2 chế độ theo spec `docs/superpowers/specs/2026-12-25-learn-mode-design.md` + plan `docs/superpowers/plans/2026-12-25-learn-mode.md` (commit từ `63b2e31` đến Task 7).
+- Overlay 2 nút chính (▶ Tự chơi / 🎓 Học chơi), F4 bật/tắt Học, log `learn()` để debug realtime khi anh nhắn "đang học".
+- Sau 1 ván Học: `node scripts/history.mjs result <sessionId> <hạng>` → `node scripts/analyze-learn.mjs <sessionId>` → em đọc `learn/analysis.md`, ghi bài học + cập nhật `data/playbook/index.json`/`PLAYBOOK.md`.
+- Việc tiếp theo: chạy thử 1 ván Học thật (anh chơi tay, bấm 🎓 Học chơi rồi nhắn em), kiểm tra inputs/shots/snapshots/analysis, rồi 1 ván Tự chơi xác nhận playbook (logging `playbook()`).

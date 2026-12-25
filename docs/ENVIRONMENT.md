@@ -61,3 +61,11 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
 - Model: `deepseek/deepseek-v4.1-flash-1214` (fallback `google/gemini-3.1-flash-lite`), tắt reasoning mặc định (`TFT_OPENROUTER_REASONING=1` để bật lại).
 - Chi phí đo được: ~$0.00028/lần đọc ảnh; ~1.5–4.6s/lần.
 - OpenCode CLI (`deploy/deepseek-v4.1-flash-1214` timeout 30s; `opencode/*-free` 429) và `GEMINI_API_KEY` (403) hiện không dùng được — chỉ còn OpenRouter.
+
+## Env chế độ Học chơi + playbook (2026-12-25)
+
+- `TFT_LEARN_SHOT_MS` (6000): chu kỳ chụp ảnh học; `TFT_LEARN_SNAP_MS` (5000): chu kỳ snapshot planning; `TFT_LEARN_COMBAT_SNAP_MS` (8000): combat.
+- `TFT_LEARN_MAX_SHOTS` (300): trần ảnh/ván học; `TFT_LEARN_KEEP_SHOT_MATCHES` (10): số ván học gần nhất còn giữ ảnh.
+- `TFT_LEARN_VISION` (mặc định 1; `0` = tắt hẳn vision, chỉ ảnh+input, không tự dừng).
+- `TFT_PLAYBOOK` (mặc định 1; `0` = tắt đọc playbook); `TFT_PLAYBOOK_DIR` (mặc định `data/playbook`).
+- Chi phí vision khi Học: ~1 snapshot/5–8s → ~$0.02–0.05/ván 20 phút (deepseek).

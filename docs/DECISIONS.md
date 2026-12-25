@@ -76,3 +76,11 @@
 - **Lắp đồ đúng người**: đồ tank (Gargoyle, Warmog, Crownguard...) ưu tiên Braum/Swain theo `unitItems`, đồ carry ưu tiên Draven/Kai'Sa.
 - **Giữ máu**: auto-refocus TFT khi mất foreground (không đứng im), lấp đầy sân sớm khi stage ≤ 3, mua cặp/tank trước khi đặt tướng, roll lvl 7 tìm 2★ không chờ 50 vàng.
 - Test: 99/99 pass.
+
+## G. 2 chế độ — Tự chơi & Học chơi + vòng playbook (2026-12-25)
+
+- Overlay chỉ 2 nút chính: **▶ Tự chơi (F10)** và **🎓 Học chơi (F4)**; nút phụ chỉ còn phím tắt (F5/F8/F9/F6).
+- Học chơi = recorder thuần, **không gửi input** (`autoAct` throw khi `learnActive`). Polling chuột/phím 25ms (`GetAsyncKeyState` + `GetCursorPos`; **không ghi wheel** bản 1 — `summary.wheel="not-recorded-v1"`); toạ độ ghi pixel thật + chuẩn hoá 0–1000 theo rect cửa sổ TFT. Chỉ ghi khi TFT foreground.
+- Dữ liệu học ở **`data/history/<id>/learn/`** (không phải data/sessions) để không bị `pruneOldSessions(5 ngày)`/`runMediaGc` xoá. Ảnh: trần 300/ván, giữ ảnh 10 ván học gần nhất (`pruneLearnShots` ở stop + startup + setup-match). `TFT_LEARN_VISION=0` = tắt hẳn vision (chỉ ảnh+input, dừng thủ công).
+- Phân tích sau trận: `scripts/analyze-learn.mjs <sessionId> [--placement N]` + `history.mjs result`. Chỉ ván top 4+ (ưu tiên top 1–2) mới ghi playbook; top thấp → lesson lỗi.
+- Playbook: `data/playbook/index.json` + `PLAYBOOK.md` (seed từ Ván #3, comp Trickshot 431022). `src/playbook.mjs` validate + cache theo mtime; patch khác KB → bỏ qua. Auto tiêu thụ: mốc lên cấp (`levelRounds`), luật roll (`roll.level/fromRound/floorGold`), `itemOrder` cho ghép/lắp đồ, `augments` +0.08 điểm trong `scoreAugments`.

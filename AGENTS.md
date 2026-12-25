@@ -152,3 +152,10 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - Đã vá + test 24/24: pixel-detect cột đồ (`src/item-detect.mjs`), ghép+lắp đồ, orb guard, augment VN nameVi + fallback, carousel prompt/retry, layout itemSlots/benchSlots đo lại.
 - Chi tiết lỗi Ván #2: `docs/DEBUG.md` §3b, `docs/AUTOPLAY.md` mục "Ván #2 fixes", `data/history/LESSONS.md`.
 - App phải restart lại sau khi vá (xem `docs/DEBUG.md` mục 4) trước khi vào Ván #3.
+
+## Chế độ Học chơi (2026-12-25)
+
+- App có 2 chế độ: **▶ Tự chơi (F10)** và **🎓 Học chơi (F4)** — overlay chỉ 2 nút chính.
+- Học chơi ghi vào `data/history/<id>/learn/` (inputs.jsonl, snapshots.jsonl, shots/, summary.json); xem `docs/AUTOPLAY.md` §2 chế độ, `docs/DEBUG.md` §3c khi anh nhắn "đang học".
+- Sau trận học: `node scripts/history.mjs result <id> <hạng>` rồi `node scripts/analyze-learn.mjs <id>`; cập nhật `data/playbook/index.json` + `PLAYBOOK.md` từ ván top cao để Tự chơi dùng.
+- Test: 123/123 pass; spec `docs/superpowers/specs/2026-12-25-learn-mode-design.md`, plan `docs/superpowers/plans/2026-12-25-learn-mode.md`.

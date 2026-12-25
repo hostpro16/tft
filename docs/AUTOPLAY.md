@@ -102,3 +102,21 @@ node scripts/probe-input.mjs   # đọc màn hình, con trỏ, foreground title,
 - **Augment:** khớp VN↔EN bằng KB `nameVi` + token overlap; không khớp nữa → fallback chọn thẻ #1 (`augment` index 0) để không bỏ lỡ màn; `smartDelayMs("augment_choice") = 2500ms`; ảnh augment không đổi → skip AI (passive).
 - **Carousel:** prompt phân biệt carousel (vòng tròn tướng quanh giữa sàn, không shop → `screenType:"carousel"`, board/bench []); autoAct click `locateCarouselPick`; verify carousel fail không tính failedStreak → vòng sau tự click lại.
 - **Layout re-measured:** `itemSlots` x=15, y=271/320/369/418/467/516/565/614/663/712; `benchSlots` x=224..704 bước 60, y=690.
+
+## 2 chế độ: Tự chơi & Học chơi (2026-12-25)
+
+Overlay khi mở app **chỉ có 2 nút chính**: **▶ Tự chơi** (F10) và **🎓 Học chơi** (F4). Nút phụ (F5/F8/F9/F6) ẩn trong mục "Thủ công".
+
+| Chế độ | Làm gì | Dữ liệu |
+|---|---|---|
+| **Tự chơi** (F10) | Như cũ + đọc **playbook** (data/playbook/index.json): mốc lên cấp, luật roll, thứ tự ghép/lắp đồ, ưu tiên lõi | data/sessions, data/history |
+| **Học chơi** (F4) | **Chỉ ghi, KHÔNG gửi input** (autoAct bị chặn khi learnActive). Ghi: ảnh chụp TFT (6s/lần + sau cụm thao tác, trần 300 ảnh/ván), toạ độ chuột + click/kéo/phím (polling 25ms, chỉ khi TFT foreground), snapshot trạng thái (vision mỗi 5s / combat 8s: vòng, máu, vàng, cấp, shop, board, bench, đồ, augment, trait, comp đề xuất). Tự dừng khi hết trận (gameEnded / other×6) hoặc bấm F4/Dừng/setup ván mới. | **data/history/`<id>`/learn/** (không bị pruneOldSessions 5 ngày / mediaGc sessions) |
+
+- Learn files: `learn/{meta.json,inputs.jsonl,snapshots.jsonl,shots/shot-*.jpg,shots/index.jsonl,summary.json,analysis.md,result.json}`.
+- GC ảnh học: trần 300 ảnh/ván; `pruneLearnShots` chỉ giữ ảnh **10 ván học gần nhất** (log/summary/analysis giữ theo 100 ván).
+- Kết quả trận: `node scripts/history.mjs result <sessionId> <hạng> [--lp N]` → `learn/result.json`.
+- Phân tích: `node scripts/analyze-learn.mjs <sessionId> [--placement N]` → `learn/analysis.md` (timeline theo vòng, tempo lên cấp/roll, 2★/3★ đầu tiên, tụt máu, đồ, lõi, vị trí front/back-corner, WIN/MISTAKE PATTERN).
+- Vòng tròn học: sau trận em đọc analysis → ghi bài học (`history.mjs note`) + cập nhật `data/playbook/index.json` + `PLAYBOOK.md` (chỉ từ ván top 4+; top 1–2 ưu tiên) → ván tự chơi sau đọc playbook.
+- Playbook schema (`data/playbook/index.json`): `{patch, comps:{"<compId>":{levelRounds:{"4":"2-1",...}, roll:{level,fromRound,floorGold}, itemOrder:{Carry:[...], Tank:[...]}, augments:[...], placement, evidence:[...]}}}`. `loadPlaybook()` bỏ qua nếu JSON lỗi / patch khác KB / comp không hợp lệ; `TFT_PLAYBOOK=0` để tắt.
+- Env: `TFT_LEARN_SHOT_MS=6000`, `TFT_LEARN_SNAP_MS=5000`, `TFT_LEARN_COMBAT_SNAP_MS=8000`, `TFT_LEARN_MAX_SHOTS=300`, `TFT_LEARN_KEEP_SHOT_MATCHES=10`, `TFT_LEARN_VISION=1` (0 = tắt hẳn vision, chỉ ảnh+input, dừng thủ công), `TFT_PLAYBOOK=1`.
+- Log chế độ Học: tag `learn()` — start/dừng, mỗi snapshot (round/máu/vàng/cấp/items/ms), tiến độ 5s (click/kéo/phím/ảnh/snapshot), ảnh chụp (mỗi 10 ảnh), lỗi capture/vision, tổng kết khi dừng.
