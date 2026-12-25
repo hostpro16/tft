@@ -230,7 +230,7 @@ function applyWindowSize(compact) {
   const display = screen.getDisplayMatching(bounds) || screen.getPrimaryDisplay();
   const wa = display.workArea || display.bounds;
   const width = compact ? 300 : 360;
-  const height = compact ? 126 : Math.min(660, Math.max(380, wa.height - 48));
+  const height = compact ? 152 : Math.min(660, Math.max(380, wa.height - 48));
   const next = clampToWorkArea({ x: bounds.x + bounds.width - width, y: compact ? bounds.y : bounds.y, width, height }, wa);
   win.setBounds(next);
   log.info("applyWindowSize()", compact ? "thu gọn overlay" : "mở rộng overlay", { compact, bounds: next });
