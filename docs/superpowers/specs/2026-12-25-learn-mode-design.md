@@ -48,7 +48,9 @@ TFT Quân Sư có **2 chế độ** trên cùng overlay:
 
 ### 6.1 Chuyển chế độ (UI + IPC + state)
 
-- Overlay: thanh chọn chế độ `[▶ Tự chơi (F10)] [🎓 Học anh chơi (F4)]`. Chế độ đang chạy tô sáng; nút dừng rõ ràng. Thu gọn vẫn thấy badge chế độ (AUTO / HỌC).
+- Overlay **chỉ có 2 nút chính** khi mở app: **`▶ Tự chơi`** (F10) và **`🎓 Học chơi`** (F4). Chế độ đang chạy tô sáng + đổi nhãn thành `⏹ Dừng tự chơi` / `⏹ Dừng học`; trạng thái ngắn gọn bên dưới (vd "Đang ghi ván #4 · 12:34 · 34 ảnh · 210 thao tác"). Thu gọn vẫn thấy badge chế độ (AUTO / HỌC).
+- Các nút phụ hiện có (Nạp tri thức, Phân tích F8, Soi F9, Trận mới F6) **ẩn khỏi mặt chính** — vẫn dùng được qua phím tắt toàn cục (và có thể gom vào menu `⋯` nhỏ nếu cần). Nút ẩn/thu gọn vẫn giữ như cũ.
+- Bấm **🎓 Học chơi** xong anh ViAn sẽ nhắn em để em debug trực tiếp: chế độ Học phải log đầy đủ từng bước vào `data/logs/app.log` với tag `learn()` (bắt đầu/dừng, mỗi snapshot: round/vàng/máu/cấp, số input theo loại, ảnh chụp, lỗi capture/vision, trạng thái foreground) để em theo dõi và sửa ngay khi anh báo.
 - IPC mới: `tft:learnStart`, `tft:learnStop`; `tft:getState` thêm `mode: "idle" | "auto" | "learn"` và `learn: { active, sessionId, inputs, shots, snapshots, startedAt }`.
 - Bắt đầu Học: nếu auto đang chạy → dừng auto trước; tiêu thụ marker `next-match.json` nếu có (như F10) hoặc dùng session hiện tại; gọi `startMatch` nếu session chưa có trong history; tạo `learn/` và ghi meta; bật recorder. **Không** gọi `focusGame`.
 - Bắt đầu Auto khi đang Học → dừng Học (flush dữ liệu) rồi chạy Auto như cũ.
@@ -77,6 +79,8 @@ TFT Quân Sư có **2 chế độ** trên cùng overlay:
 - Có cờ `TFT_LEARN_VISION=0` để tắt vision (chỉ ảnh + input + pixel item; rẻ hơn nhưng thiếu vàng/máu/cấp).
 
 **Kết quả trận**: `learn/result.json` do anh cho biết sau trận (placement, LP, tier) qua `node scripts/history.mjs result` hoặc em ghi khi anh báo; script phân tích nhận `--placement N` nếu chưa có file.
+
+**Log debug (`data/logs/app.log`)**: mọi bước của chế độ Học ghi tag `learn()`: bật/dừng (lý do, sessionId, ván #), snapshot mỗi lần (roundId, screenType, vàng/máu/cấp, số item đọc được, ms vision, cost), đếm input mỗi 10s (click/drag/key/wheel, foreground), ảnh chụp (file, trigger, tổng số), lỗi capture/vision (không làm dừng recorder), tổng kết khi dừng (thời lượng, tổng input, tổng ảnh, tổng snapshot, chi phí vision). Khi anh nhắn "đang học" em đọc log này để debug realtime.
 
 ### 6.3 Phân tích sau trận
 
