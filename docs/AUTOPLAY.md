@@ -92,3 +92,13 @@ node scripts/probe-input.mjs   # đọc màn hình, con trỏ, foreground title,
 - App chỉ gửi input khi: `autoplayActive`, game `TFT` ở foreground, overlay không focus, toạ độ hợp lệ (AUTO-1). Nếu anh click vào overlay hoặc tab khác, auto sẽ báo lỗi "Không gửi input: game không ở foreground" và chờ vòng sau.
 - Không retry click lỗi (AUTO-3). Không hỗ trợ fullscreen exclusive (overlay có thể mất / ảnh đen).
 - Nhớ đóng bảng "Đội của tôi" (team planner) trong game vì nó che màn hình và vision có thể đọc nhầm.
+
+
+## Ván #2 fixes (2026-12-25) — đồ, carousel, orb, augment, bố cục
+
+- **Pixel-detect cột đồ (`src/item-detect.mjs`):** `detectItemSlotsFromBitmap()` đo độ sáng trung bình 10 ô đồ trái (x=15, y=271..712 bước ~49); ô sáng (lum>40) = có đồ. `autoAnalyze()` ghép kết quả pixel với `state.items` (bù placeholder "?" nếu vision trả thiếu) → policy luôn biết có đồ để ghép/lắp. Log dấu hiệu: `WARN | itemDetect() | vision bỏ sót đồ — bổ sung theo pixel cột đồ`.
+- **Ghép đồ + lắp đồ:** policy ưu tiên `combine` 2 component (nhận diện qua KB `tags` có "component") → thành đồ hoàn chỉnh; đồ hoàn chỉnh/không rõ được lắp bằng `equipLocated` (vision `locateEquip`) hoặc `equip` nếu nhớ vị trí tướng. Verify: items giảm.
+- **Orb guard:** `liveOrbs()` lọc orb bị blacklist; runner đếm số lần click `move` cùng ô 40/1000 — 3 lần không giảm orb → blacklist vị trí 60s (`orbGuard()` log WARN). Orb giảm thì reset bộ đếm.
+- **Augment:** khớp VN↔EN bằng KB `nameVi` + token overlap; không khớp nữa → fallback chọn thẻ #1 (`augment` index 0) để không bỏ lỡ màn; `smartDelayMs("augment_choice") = 2500ms`; ảnh augment không đổi → skip AI (passive).
+- **Carousel:** prompt phân biệt carousel (vòng tròn tướng quanh giữa sàn, không shop → `screenType:"carousel"`, board/bench []); autoAct click `locateCarouselPick`; verify carousel fail không tính failedStreak → vòng sau tự click lại.
+- **Layout re-measured:** `itemSlots` x=15, y=271/320/369/418/467/516/565/614/663/712; `benchSlots` x=224..704 bước 60, y=690.

@@ -144,3 +144,12 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - **Token:** khi plan `wait` sẽ `sleep` thông minh (combat 6s, other 3.5s, planning theo `timeLeftSec`) và bỏ qua gọi AI nếu ảnh hash không đổi; log `tokenSaving()` cuối phiên tổng kết `gọi AI X lần, bỏ qua Y lần` — dùng số này báo user khi cần.
 - **Không commit** log/session/history/ảnh runtime (đã có `.gitignore`); chỉ commit code + docs + `data/kb` + `docs/assets/ref`.
 
+
+
+### Cập nhật sau khi kết thúc Ván #2 (2026-12-25 19:41)
+
+- Ván #2 đã `finished` trong `data/history/INDEX.md` (kết thúc do người dùng dừng game/đóng TFT; auto đã tắt thủ công trước đó). **Bài học: 3** (xem `data/history/LESSONS.md`). **Ván kế tiếp = Ván #3**.
+- Ván #2 thực thi thật: buy 11 (ưu tiên cặp đôi), move orb 19, place 1, scout 1. Chưa từng chạy: buyXp, augment (lỗi tên VN), carousel (lỗi parse/foreground), combine/equip (vision items=[]).
+- Đã vá ngay sau Ván #2 (test 24/24 pass): pixel-detect cột đồ, combine+equip, orb guard, augment nameVi/fallback/skip-AI, carousel prompt+retry, re-measure itemSlots/benchSlots.
+- **Việc cần canh trong Ván #3:** `itemDetect()` xuất hiện đúng lúc cột đồ có icon; `combine` → `equipLocated` chạy thật & verify;`carousel` không bị đọc thành combat; `orbGuard()` chặn orb ảo; `augment` khớp "Quà Sinh Nhật" → index 0 và click được.
+- Còn TODO: bán tướng khi bench đầy, board 28 hex + ưu tiên ô trống từ ảnh, verify ảnh sau place/equip, KB thiếu Corki, 28-32 ảnh/phiên (media GC hiện giữ 10 ảnh/phiên nên khó soi lại).

@@ -1,6 +1,6 @@
 // Electron main: overlay window, global hotkeys, screen capture, sync KB, analyze + auto-play pipeline.
 // Every step is logged with its step id + function name to data/logs/app.log (see src/logger.mjs).
-import { app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, Menu } from "electron";
+import { app, BrowserWindow, globalShortcut, desktopCapturer, screen, ipcMain, Menu, nativeImage } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,7 @@ import { runMediaGc } from "./media-gc.mjs";
 import { startMatch, recordEvent, finalizeMatch, nextMatchNumber, listMatches, countLessons, pruneHistory, maxRoundId, HISTORY_DIR } from "./history.mjs";
 import { consumePreparedMatch, readPreparedMatch } from "./match-setup.mjs";
 import { runAutoplayLoop } from "./autoplay-runner.mjs";
+import { detectItemSlotsFromBitmap, mergeItemsWithSlots } from "./item-detect.mjs";
 import * as input from "./input-win.mjs";
 import { inputAllowed, scaleGrid, validateClick, validateDrag, validateKey, gameTitleOk } from "./action-safety.mjs";
 
@@ -149,12 +150,16 @@ function finishMatch(reason = "dừng") {
 }
 
 async function logAction(entry) {
-  try {
-    const dir = path.join(SESSIONS_DIR, session.id);
-    await fs.mkdir(dir, { recursive: true });
-    await fs.appendFile(actionsFileFor(), JSON.stringify({ ts: new Date().toISOString(), sessionId: session.id, ...entry }) + "\n");
-  } catch (e) {
-    log.warn("logAction()", "không ghi được actions.jsonl", { error: String(e?.message || e) });
+  const dir = path.join(SESSIONS_DIR, session.id);
+  const line = JSON.stringify({ ts: new Date().toISOString(), sessionId: session.id, ...entry }) + "\n";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await fs.mkdir(dir, { recursive: true });
+      await fs.appendFile(actionsFileFor(), line);
+      return;
+    } catch (e) {
+      if (attempt === 1) log.warn("logAction()", "không ghi được actions.jsonl", { error: String(e?.message || e), attempt: attempt + 1 });
+    }
   }
 }
 
@@ -749,6 +754,16 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
     }
     return { ok: true, detail, delayMs: 600 };
   }
+  if (action.type === "combine") {
+    const from = itemSlot(layout, action.itemSlotA ?? 0);
+    const to = itemSlot(layout, action.itemSlotB ?? 1);
+    const p = await doDrag(from, to, action.reason);
+    return { ok: true, detail: `ghép đồ "${action.itemName || "?"}" + "${action.otherItemName || "?"}" (${p.from.x},${p.from.y})→(${p.to.x},${p.to.y})`, delayMs: 480 };
+  }
+  if (action.type === "move") {
+    const p = await doClick({ x: action.x, y: action.y }, { button: "right", count: 1 }, action.reason, { fromModel: true });
+    return { ok: true, detail: `linh thú → (${p.x},${p.y}) nhặt orb/đồ`, delayMs: 500 };
+  }
   if (action.type === "equipLocated") {
     // optional model-located drag (kept for future tuning)
     try {
@@ -776,13 +791,29 @@ async function autoAnalyze(shot, { signal, step }) {
   if (res.sessionId) session.opencodeSessionId = res.sessionId;
   if (res.error || !res.state) throw new Error("Đọc ảnh lỗi: " + (res.error || "không có JSON"));
   const state = normalizeState(res.state);
+  // Vision often returns items: [] even when the left item column is full → count bright item icons from pixels.
+  try {
+    const img = nativeImage.createFromPath(shot);
+    const size = img.getSize();
+    if (size.width > 0 && size.height > 0) {
+      const slots = detectItemSlotsFromBitmap(img.getBitmap(), size.width, size.height, layout.itemSlots);
+      const occupied = slots.filter((s) => s.occupied).length;
+      const before = state.items.length;
+      state.items = mergeItemsWithSlots(state.items, occupied);
+      if (state.items.length !== before) {
+        log.warn("itemDetect()", "vision bỏ sót đồ — bổ sung theo pixel cột đồ", { occupied, visionItems: before, merged: state.items.length, slots: slots.map((s) => (s.occupied ? "1" : "0") + ":" + s.lum).join(" ") });
+      }
+    }
+  } catch (e) {
+    log.warn("itemDetect()", "không đọc được pixel ảnh: " + (e?.message || e));
+  }
   lastState = state;
   ensureMatchRecord();
   trackState(state, "auto");
   log.ok(step, "parseScreen()", `auto đọc trận: ${state.screenType} ${state.roundId || "?"} lv${state.level ?? "?"} vàng${state.gold ?? "?"} máu${state.hp ?? "?"}`, {
     screenType: state.screenType, roundId: state.roundId, level: state.level, gold: state.gold, hp: state.hp,
     shop: state.shop.map((u) => u.name), board: state.board.map((u) => u.name), bench: state.bench.map((u) => u.name),
-    offered: state.augmentsOffered.map((a) => a.name), timeLeft: state.planningTimeLeftSec, model: res.model, provider: res.provider, ms: res.ms,
+    offered: state.augmentsOffered.map((a) => a.name), orbs: state.orbs?.length || 0, timeLeft: state.planningTimeLeftSec, model: res.model, provider: res.provider, ms: res.ms,
   });
   const advice = runAdvisor({ state, kb: k, session, now: Date.now() });
   send({ type: "advice", advice, narrative: null, partial: true });
@@ -828,6 +859,7 @@ function startAutoplay() {
     capture: ({ signal: s }) => captureToFile("auto", { signal: s }),
     analyze: (shot, { signal: s, step }) => autoAnalyze(shot, { signal: s, step }),
     locateAugment: (shot, names, { signal: s }) => autoLocate(shot, names, { signal: s }),
+    canAct: () => DRY || gameTitleOk(input.foreground().title),
     act: async (action, ctx) => {
       const res = await autoAct(action, ctx);
       if (res?.ok !== false && matchStarted) {

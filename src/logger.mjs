@@ -15,10 +15,22 @@ function ts() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 }
 
+function safeStringify(data) {
+  const seen = new WeakSet();
+  return JSON.stringify(data, (_k, v) => {
+    if (typeof v === "bigint") return v.toString();
+    if (typeof v === "object" && v !== null) {
+      if (seen.has(v)) return "[Circular]";
+      seen.add(v);
+    }
+    return v;
+  });
+}
+
 function fmtData(data) {
   if (data === undefined || data === null) return "";
   try {
-    const s = typeof data === "string" ? data : JSON.stringify(data);
+    const s = typeof data === "string" ? data : safeStringify(data);
     return " | " + (s.length > 1800 ? s.slice(0, 1800) + "…" : s);
   } catch {
     return " | " + String(data);

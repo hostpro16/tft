@@ -144,6 +144,18 @@ export function normalizeParsed(raw) {
     board: Array.isArray(j.board) ? j.board.map(toUnit).filter(Boolean) : [],
     bench: Array.isArray(j.bench) ? j.bench.map(toUnit).filter(Boolean) : [],
     items: asStringArray(j.items),
+    orbs: (() => {
+      if (!Array.isArray(j.orbs)) return [];
+      const out = [];
+      for (const o of j.orbs) {
+        const x = Array.isArray(o) ? Number(o[0]) : Number(o?.x);
+        const y = Array.isArray(o) ? Number(o[1]) : Number(o?.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        if (x < 50 || x > 950 || y < 90 || y > 660) continue; // arena floor only — never HUD/shop/bench
+        out.push({ x: Math.round(x), y: Math.round(y) });
+      }
+      return out.slice(0, 8);
+    })(),
     augmentsOffered: Array.isArray(j.augmentsOffered) ? j.augmentsOffered.map(toAug).filter(Boolean) : [],
     augmentsOwned: asStringArray(j.augmentsOwned),
     traits: Array.isArray(j.traits) ? j.traits.map(toTrait).filter(Boolean) : [],
@@ -193,6 +205,7 @@ export async function parseScreen({ imagePath, kb, opencodeSessionId = null, mod
     board: state.board.map((u) => u.name),
     augmentsOffered: state.augmentsOffered.map((a) => a.name),
     scouts: state.scoutedPlayer ? state.scoutedPlayer.units : null,
+    orbs: state.orbs ? state.orbs.length : 0,
     timeLeft: state.planningTimeLeftSec,
     model: res.model,
   });

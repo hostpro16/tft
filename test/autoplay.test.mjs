@@ -186,3 +186,139 @@ test("verifyAction checks whether a click changed the next state", () => {
   assert.equal(verifyAction({ type: "equip" }, before, planning({ items: [] })).ok, true);
   assert.equal(verifyAction({ type: "augment" }, planning({ screenType: "augment_choice", augmentsOffered: [{ name: "A" }, { name: "B" }, { name: "C" }] }), planning({ screenType: "planning", augmentsOffered: [] })).ok, true);
 });
+
+import { planAutoplay } from "../src/autoplay-plan.mjs";
+
+test("planAutoplay buys pairs first (two identical in shop) before other shop cards and XP", () => {
+  const state = planning({ level: 2, gold: 6, roundId: "1-3", stage: 1, shop: [{ name: "Zoe", cost: 1 }, { name: "Elise", cost: 1 }, { name: "Gnar", cost: 1 }, { name: "Zoe", cost: 1 }, { name: "Olaf", cost: 1 }], board: [{ name: "Kennen" }, { name: "Yasuo" }], bench: [] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Senna"] }] }, augment: null, header: { stage: 1, roundId: "1-3" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.ok(actions.length >= 2);
+  assert.equal(actions[0].type, "buy");
+  assert.equal(actions[0].name, "Zoe");
+  assert.equal(actions[1].name, "Zoe");
+  assert.ok(actions.every((a) => a.type === "buy"));
+});
+
+test("planAutoplay buys early flexible units in stage 1 even when a comp candidate exists", () => {
+  const state = planning({ level: 3, gold: 5, roundId: "1-4", stage: 1, shop: [{ name: "Ziggs", cost: 1 }, { name: "Lux", cost: 1 }], board: [{ name: "Kennen" }], bench: [] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Senna"] }] }, augment: null, header: { stage: 1, roundId: "1-4" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.ok(actions.length >= 1 && actions[0].type === "buy");
+});
+
+test("planAutoplay prefers an owned copy (upgrade) over other shop cards", () => {
+  const state = planning({ level: 2, gold: 5, roundId: "2-1", stage: 2, shop: [{ name: "Lux", cost: 2 }, { name: "Zoe", cost: 1 }], board: [{ name: "Kennen" }, { name: "Yasuo" }], bench: [{ name: "Zoe" }] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Senna"] }] }, augment: null, header: { stage: 2, roundId: "2-1" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].name, "Zoe");
+});
+
+test("planAutoplay asks vision to locate item + board unit when no placement memory exists", () => {
+  const state = planning({ level: 3, gold: 0, items: ["Belt"], board: [{ name: "Kennen" }, { name: "Yasuo" }], bench: [] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Kennen"], carry: { name: "Kennen" } }] }, augment: null, header: { stage: 2, roundId: "2-1" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "equipLocated");
+  assert.equal(actions[0].targetName, "Kennen");
+  assert.deepEqual(actions[0].items, ["Belt"]);
+});
+
+test("planAutoplay matches localized (Vietnamese) augment names to advised pick", () => {
+  const state = planning({ screenType: "augment_choice", augmentsOffered: [{ name: "Kho Báu Chôn Giấu III" }, { name: "Vương Miện Beach Pop" }, { name: "Quà Sinh Nhật" }] });
+  const advice = { frame: { candidates: [] }, augment: { picks: [{ name: "Beach Pop Crown", verdict: "pick", why: "S" }, { name: "Buried Treasures III", verdict: "alt" }] }, header: {} };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "augment");
+  assert.equal(actions[0].index, 1);
+});
+
+test("planAutoplay walks the Little Legend to a loot orb on the arena", () => {
+  const state = planning({ orbs: [{ x: 590, y: 547 }], shop: [{ name: "Zoe", cost: 1 }], gold: 10 });
+  const advice = { frame: { candidates: [] }, augment: null, header: { stage: 1, roundId: "1-3" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "move");
+  assert.equal(actions[0].x, 590);
+  assert.equal(actions[0].y, 547);
+});
+
+test("planAutoplay moves the Little Legend to a loot orb even during combat", () => {
+  const state = planning({ screenType: "combat", orbs: [{ x: 480, y: 520 }] });
+  const actions = planAutoplay({ state, advice: { frame: { candidates: [] }, augment: null, header: {} }, kb, memory: {} });
+  assert.equal(actions[0].type, "move");
+  assert.equal(actions[0].x, 480);
+});
+
+test("planAutoplay combines two components into a completed item first", () => {
+  const state = planning({ level: 3, gold: 0, items: ["B.F. Sword", "Recurve Bow"], board: [{ name: "Kennen" }], bench: [] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Kennen"], carry: { name: "Kennen" } }] }, augment: null, header: { stage: 2, roundId: "2-1" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "combine");
+  assert.equal(actions[0].itemSlotA, 0);
+  assert.equal(actions[0].itemSlotB, 1);
+});
+
+test("planAutoplay equips a completed item instead of combining it", () => {
+  const state = planning({ level: 3, gold: 0, items: ["Guinsoo's Rageblade", "B.F. Sword"], board: [{ name: "Kennen" }], bench: [] });
+  const advice = { frame: { candidates: [{ compId: null, name: "Test", units: ["Kennen"], carry: { name: "Kennen" } }] }, augment: null, header: { stage: 2, roundId: "2-1" } };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "equipLocated");
+  assert.equal(actions[0].itemName, "Guinsoo's Rageblade");
+});
+
+test("planAutoplay matches Vietnamese augment names via KB nameVi (Birthday Present ↔ Quà Sinh Nhật)", () => {
+  const state = planning({ screenType: "augment_choice", augmentsOffered: [{ name: "Quà Sinh Nhật" }, { name: "Hành Trình Bất Tử" }] });
+  const advice = { frame: { candidates: [] }, augment: { picks: [{ name: "Birthday Present", verdict: "pick", why: "econ" }] }, header: {} };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "augment");
+  assert.equal(actions[0].index, 0);
+});
+
+import { detectItemSlotsFromBitmap, mergeItemsWithSlots } from "../src/item-detect.mjs";
+import { liveOrbs, orbKey } from "../src/autoplay-plan.mjs";
+
+function fakeBitmap(width, height, brightBoxes) {
+  const buf = Buffer.alloc(width * height * 4, 20);
+  for (const [x0, y0, x1, y1] of brightBoxes) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = (y * width + x) * 4;
+      buf[i] = 120; buf[i + 1] = 150; buf[i + 2] = 200; buf[i + 3] = 255;
+    }
+  }
+  return buf;
+}
+
+test("detectItemSlotsFromBitmap counts bright item icons in the left column", () => {
+  const slots = [{ x: 15, y: 271 }, { x: 15, y: 320 }, { x: 15, y: 370 }];
+  const w = 1280, h = 700;
+  const c0 = Math.round(0.271 * h), c1 = Math.round(0.32 * h);
+  const cx = Math.round(0.015 * w);
+  const bmp = fakeBitmap(w, h, [[cx - 8, c0 - 8, cx + 8, c0 + 8], [cx - 8, c1 - 8, cx + 8, c1 + 8]]);
+  const res = detectItemSlotsFromBitmap(bmp, w, h, slots);
+  assert.deepEqual(res.map((r) => r.occupied), [true, true, false]);
+});
+
+test("mergeItemsWithSlots pads vision items with placeholders up to occupied slots", () => {
+  assert.deepEqual(mergeItemsWithSlots([], 3), ["?", "?", "?"]);
+  assert.deepEqual(mergeItemsWithSlots(["Kiếm B.F."], 3), ["Kiếm B.F.", "?", "?"]);
+  assert.deepEqual(mergeItemsWithSlots(["A", "B"], 1), ["A", "B"]);
+});
+
+test("liveOrbs skips an orb blacklisted after repeated failed pickups", () => {
+  const state = planning({ orbs: [{ x: 245, y: 285 }, { x: 600, y: 400 }] });
+  const memory = { orbBlacklist: { [orbKey({ x: 245, y: 285 })]: Date.now() + 60000 } };
+  const orbs = liveOrbs(state, memory);
+  assert.equal(orbs.length, 1);
+  assert.equal(orbs[0].x, 600);
+  assert.equal(liveOrbs(state, { orbBlacklist: { [orbKey({ x: 245, y: 285 })]: Date.now() - 1 } }).length, 2);
+});
+
+test("planAutoplay falls back to the first augment card when names cannot be matched", () => {
+  const state = planning({ screenType: "augment_choice", augmentsOffered: [{ name: "Thẻ Bí Ẩn" }, { name: "Thẻ Khác" }] });
+  const advice = { frame: { candidates: [] }, augment: { picks: [{ name: "Birthday Present", verdict: "pick" }] }, header: {} };
+  const actions = planAutoplay({ state, advice, kb, memory: {} });
+  assert.equal(actions[0].type, "augment");
+  assert.equal(actions[0].index, 0);
+});
+
+test("smartDelayMs waits 2.5s on augment choice screens", () => {
+  assert.equal(smartDelayMs({ screenType: "augment_choice" }, 900, {}), 2500);
+});

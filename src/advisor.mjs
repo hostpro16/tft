@@ -40,6 +40,9 @@ export function normalizeState(raw) {
     board: arr(s.board).map((u) => (typeof u === "string" ? { name: u } : u)).filter((u) => u && u.name),
     bench: arr(s.bench).map((u) => (typeof u === "string" ? { name: u } : u)).filter((u) => u && u.name),
     items: arr(s.items).map((it) => (typeof it === "string" ? it : it?.name)).filter(Boolean),
+    orbs: arr(s.orbs)
+      .map((o) => ({ x: Number(o?.x), y: Number(o?.y) }))
+      .filter((o) => Number.isFinite(o.x) && Number.isFinite(o.y)),
     augmentsOffered: arr(s.augmentsOffered).map((a) => (typeof a === "string" ? { name: a } : a)).filter((a) => a && a.name),
     augmentsOwned: arr(s.augmentsOwned).map((a) => (typeof a === "string" ? a : a?.name)).filter(Boolean),
     traits: arr(s.traits).map((t) => (typeof t === "string" ? { name: t, count: 1 } : t)).filter((t) => t && t.name),

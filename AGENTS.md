@@ -144,3 +144,11 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
   - Git: origin = https://github.com/hostpro16/tft.git, branch main; luôn `git add -A && git commit && git push` sau khi sửa code/docs (không commit log/session/history/secret — đã có `.gitignore`).
 - **User nói "setup ván mới đi, tôi chuẩn bị vào trận này"** → chạy ngay `node scripts/setup-match.mjs` (in Ván #2 + bài học), kiểm tra app đúng bản, nhắc user vào trận tới màn planning (shop + vàng + vòng 1-2) rồi bấm **▶ Auto-play / F10**.
 - **Khi user bấm F10 chơi thật:** theo dõi log theo checklist trong `docs/EXPERIENCE.md` mục 8 + `docs/DEBUG.md`: capture phải là `TFT  ` window source (không phải VS Code), parse ra `screenType: planning` có round/shop/vàng, plan + autoAct + verifyAction; sửa lỗi xong `node --check`/`npm test` → restart app nếu sửa code → ghi bài học `node scripts/history.mjs note "..."` → commit/push.
+
+
+## Cập nhật sau Ván #2 (2026-12-25 19:41)
+
+- History: Ván #1, #2 đều `finished`; **ván kế tiếp là Ván #3** (setup bằng `node scripts/setup-match.mjs`).
+- Đã vá + test 24/24: pixel-detect cột đồ (`src/item-detect.mjs`), ghép+lắp đồ, orb guard, augment VN nameVi + fallback, carousel prompt/retry, layout itemSlots/benchSlots đo lại.
+- Chi tiết lỗi Ván #2: `docs/DEBUG.md` §3b, `docs/AUTOPLAY.md` mục "Ván #2 fixes", `data/history/LESSONS.md`.
+- App phải restart lại sau khi vá (xem `docs/DEBUG.md` mục 4) trước khi vào Ván #3.

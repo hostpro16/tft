@@ -148,3 +148,20 @@ Bài học: khi user báo "auto không làm gì", **việc đầu tiên là xem 
 2. Đọc `docs/GOTCHA.md` để tránh bẫy cũ (places 9 phần tử, prompt phình, opencode stdin pipe, Regex cửa sổ, app cũ giữ hotkey...).
 3. Khi user báo lỗi: lấy 200–300 dòng cuối `app.log` lọc `[auto|ERROR|WARN|planAutoplay|autoAct` + `actions.jsonl` + ảnh `auto-*.jpg` mới nhất → phân loại → chỉ sửa đúng chỗ.
 4. Sau khi sửa: `node --check` các file vừa sửa, khởi động lại app đúng pid, tự chạy thử nếu được (dry-run trước), rồi báo user bấm F10 trong trận thật và đọc log tiếp.
+
+
+## 3b. Case study Ván #2 (2026-12-25 19:21–19:36) — 73 vision call, nhiều kỹ năng chưa chạy
+
+Triệu chứng → nguyên nhân → đã vá:
+
+| Triệu chứng trong log | Nguyên nhân | Đã vá |
+|---|---|---|
+| `collectOwned items=0` suốt ván dù cột đồ có 5–9 món | vision trả `items: []` (61/70 lần), prompt cũ không tả cột đồ trái | prompt tả rõ cột đồ VN; **pixel-detect** 10 ô (`itemDetect()`) bù placeholder |
+| `kế hoạch: wait ... Chưa khớp được augment` ×3 mỗi màn | tên augment VN ("Quà Sinh Nhật") khác KB EN ("Birthday Present") | match theo KB `nameVi` + token overlap + fallback thẻ #1; wait 2500ms + skip AI nếu ảnh không đổi |
+| carousel 2-4 không click; carousel 3-4 bị đọc thành `combat` | chưa chạy tới `locateCarouselPick`; prompt không phân biệt vòng carousel | prompt carousel rõ ràng; verify carousel fail chỉ log rồi click lại |
+| `move` lặp cùng toạ độ (vd 245,285) 3–4 lần, `orbs` không giảm | vision báo orb trang trí/ảo, không có giới hạn | `orbGuard()`: 3 lần cùng ô 40/1000 → blacklist 60s |
+| `bench:["Kennen"×6]`, `board:[]` ↔ 9 units, `gold 7↔63`, `orbs 5→2→4` | model lite hallucinate ở màn chuyển cảnh / arena sự kiện | ghi nhận; policy mua/ghép/lắp giờ dựa thêm pixel đồ; cần thêm verify ảnh |
+| `place` chỉ 1 lần dù bench đầy; kéo có thể trượt | board.length từ vision loạn + toạ độ tĩnh | item/bench re-measured; board 28 hex & ưu tiên ô trống vẫn là TODO |
+| `Không nhận ra tướng "Corki"` ×40 | KB units.json thiếu Corki | TODO (chỉ cảnh báo, không chặn) |
+
+**Checklist khi auto không nhặt/không ghép đồ:** đọc `itemDetect()` trong log (slots 1/0 + lum) → xem `data/layout.json` override có đè `itemSlots` cũ không → xem ảnh mới nhất crop cột trái.

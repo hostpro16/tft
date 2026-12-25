@@ -21,11 +21,11 @@ export const DEFAULT_LAYOUT = Object.freeze({
     { x: 512, y: 500 },
     { x: 730, y: 500 },
   ],
-  // 9 bench tiles, left to right (y ~ 690)
+  // 9 bench tiles, left to right (y ~ 690) — re-measured from real 1280x700 captures (unit health-bar centers).
   benchSlots: [
-    { x: 230, y: 690 }, { x: 292, y: 690 }, { x: 354, y: 690 },
-    { x: 416, y: 690 }, { x: 478, y: 690 }, { x: 540, y: 690 },
-    { x: 602, y: 690 }, { x: 664, y: 690 }, { x: 726, y: 690 },
+    { x: 224, y: 690 }, { x: 284, y: 690 }, { x: 344, y: 690 },
+    { x: 404, y: 690 }, { x: 464, y: 690 }, { x: 524, y: 690 },
+    { x: 584, y: 690 }, { x: 644, y: 690 }, { x: 704, y: 690 },
   ],
   // Board hexes in placement order: middle columns bottom row first, then upper rows, then outer.
   boardSlots: [
@@ -35,10 +35,10 @@ export const DEFAULT_LAYOUT = Object.freeze({
     { x: 448, y: 315 }, { x: 500, y: 315 }, { x: 552, y: 315 },
     { x: 367, y: 555 }, { x: 611, y: 555 }, { x: 378, y: 475 }, { x: 610, y: 475 },
   ],
-  // Item bench column on the left, top to bottom (10 slots).
+  // Item bench column on the left, top to bottom (10 slots, spacing ~49/1000) — re-measured from real captures.
   itemSlots: [
-    { x: 13, y: 268 }, { x: 13, y: 308 }, { x: 13, y: 348 }, { x: 13, y: 388 }, { x: 13, y: 428 },
-    { x: 13, y: 468 }, { x: 13, y: 508 }, { x: 13, y: 548 }, { x: 13, y: 588 }, { x: 13, y: 628 },
+    { x: 15, y: 271 }, { x: 15, y: 320 }, { x: 15, y: 369 }, { x: 15, y: 418 }, { x: 15, y: 467 },
+    { x: 15, y: 516 }, { x: 15, y: 565 }, { x: 15, y: 614 }, { x: 15, y: 663 }, { x: 15, y: 712 },
   ],
 });
 

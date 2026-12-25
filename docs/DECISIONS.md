@@ -50,3 +50,13 @@
 - ✅ 2026-12-25: **Debug bằng log là bắt buộc**: agent đọc `docs/DEBUG.md` trước khi sửa; log `app.log` + `actions.jsonl` + ảnh `auto-*.jpg`; chạy thật > test giả (`TFT_AUTOPLAY_DRY=1` để thử không click).
 - ✅ 2026-12-25: **Tiết kiệm token**: không gọi vision liên tục — giãn nhịp theo màn hình (`smartDelayMs`: combat 6000ms, carousel 2500ms, other 3500ms, planning theo `timeLeftSec`), bỏ qua gọi AI nếu ảnh hash không đổi ở màn thụ động; env `TFT_AUTO_COMBAT_WAIT_MS`, `TFT_AUTO_CAROUSEL_WAIT_MS`, `TFT_AUTO_OTHER_WAIT_MS`.
 - ✅ 2026-12-25: **Git**: `origin` = https://github.com/hostpro16/tft.git, branch `main`; commit + push sau mỗi thay đổi code/docs; `.gitignore` loại log/session/history/secret.
+
+
+## D. Quyết định sau phân tích Ván #2 (2026-12-25)
+
+- ✅ **Đồ trên cột trái phải phát hiện bằng pixel**, không tin tuyệt đối vision (vision trả `items: []` 61/70 lần dù có 5–9 món). `src/item-detect.mjs` + bù placeholder "?" vào `state.items`.
+- ✅ **Ghép đồ trước, lắp sau**: 2 component → `combine` (kéo ô đồ trên → dưới; toạ độ `itemSlots` đã đo lại bước ~49); đồ hoàn chỉnh → `equipLocated` / `equip`.
+- ✅ **Orb guard**: orb cùng ô 40/1000 click 3 lần không giảm → bỏ qua 60s (tránh linh thú chạy theo orb ảo/trang trí).
+- ✅ **Augment**: khớp VN↔EN qua KB `nameVi` + token overlap; fallback chọn thẻ #1 khi không khớp; chờ 2.5s + skip AI nếu ảnh không đổi.
+- ✅ **Carousel**: prompt phân biệt rõ; click `locateCarouselPick` được lặp lại mỗi vòng nếu chưa nhặt được (không tính vào failedStreak).
+- ✅ **Bố cục**: `itemSlots` (x=15, y=271+49i) và `benchSlots` (x=224+60i) đo lại từ ảnh 1280×700 thật. Board hex & ưu tiên ô trống: TODO.

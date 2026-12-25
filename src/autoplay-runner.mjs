@@ -2,7 +2,7 @@
 // Pure policy: autoplay-plan.mjs (planAutoplay). Input execution: main.mjs autoAct() -> input-win.mjs (koffi/user32).
 // Each iteration: capture TFT window -> parse state -> advisor -> plan -> act -> delay.
 // Stops when plan says stop (game ended / too many non-TFT screens), on abort signal (F10), or after too many consecutive errors.
-import { planAutoplay } from "./autoplay-plan.mjs";
+import { planAutoplay, orbKey } from "./autoplay-plan.mjs";
 import { normName } from "./kb.mjs";
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -15,6 +15,7 @@ export function smartDelayMs(state, actionMs = 900, env = process.env) {
   if (st === "combat") return Math.max(1500, Number(env.TFT_AUTO_COMBAT_WAIT_MS) || 6000);
   if (st === "carousel") return Math.max(1000, Number(env.TFT_AUTO_CAROUSEL_WAIT_MS) || 2500);
   if (st === "other") return Math.max(1500, Number(env.TFT_AUTO_OTHER_WAIT_MS) || 3500);
+  if (st === "augment_choice") return 2500;
   if (st === "planning") {
     const tl = state?.planningTimeLeftSec;
     if (Number.isFinite(tl)) return tl > 12 ? 2200 : tl > 6 ? 1400 : 700;
@@ -49,6 +50,7 @@ export async function runAutoplayLoop(ctx) {
   const MAX_MS = Number(process.env.TFT_AUTOPLAY_MAX_MS || 45 * 60 * 1000);
   let iterations = 0;
   let consecutiveErrors = 0;
+  let fgWaits = 0;
   let lastShotHash = null;
   let lastState = null;
   let skippedAi = 0;
@@ -61,6 +63,17 @@ export async function runAutoplayLoop(ctx) {
   try {
   while (alive()) {
     if (Date.now() - startedAt > MAX_MS) return { stopped: true, reason: "quá thời gian tối đa", iterations };
+    // Game not in foreground (user alt-tabbed to chat/VS Code): wait quietly — no capture, no AI call, no error.
+    if (ctx.canAct && !ctx.canAct()) {
+      fgWaits++;
+      if (fgWaits === 1 || fgWaits % 10 === 0) {
+        log.info("auto", "runAutoplayLoop()", "game chưa ở foreground — tạm chờ (chưa chụp, không gọi AI, không tính lỗi)", { fgWaits });
+        onProgress?.("▶ Auto-play đang chờ anh quay lại cửa sổ game…");
+      }
+      await sleep(1200);
+      continue;
+    }
+    fgWaits = 0;
     iterations++;
     const tag = `auto #${iterations}`;
     try {
@@ -75,7 +88,7 @@ export async function runAutoplayLoop(ctx) {
       // (combat/carousel/other/scout), skip the vision call completely and just wait.
       const shotHash = fileHash(shot);
       const prevScreen = lastState?.screenType || null;
-      const passive = ["combat", "carousel", "other", "scout"].includes(prevScreen);
+      const passive = ["combat", "carousel", "other", "scout", "augment_choice"].includes(prevScreen);
       if (shotHash && shotHash === lastShotHash && passive) {
         skippedAi++;
         const ms = smartDelayMs(lastState);
@@ -100,6 +113,8 @@ export async function runAutoplayLoop(ctx) {
         if (check.ok) {
           memory.failedStreak = 0;
           log.ok(tag, "verifyAction()", `${memory.pending.type} ${memory.pending.name || ""} có hiệu lực: ${check.detail}`, { action: memory.pending, detail: check.detail });
+        } else if (memory.pending.type === "carousel") {
+          log.info(tag, "verifyAction()", `carousel chưa chọn được (${check.detail}) — sẽ click lại vòng sau`, { detail: check.detail });
         } else {
           memory.failedStreak++;
           log.warn(tag, "verifyAction()", `${memory.pending.type} ${memory.pending.name || ""} KHÔNG thấy hiệu lực (${memory.failedStreak}/4): ${check.detail}`, { action: memory.pending, before: memory.prevState, after: state });
@@ -112,6 +127,7 @@ export async function runAutoplayLoop(ctx) {
         }
         memory.pending = null;
       }
+      if ((memory.prevState?.orbs?.length || 0) > (state.orbs?.length || 0)) memory.orbTries = {};
       memory.prevState = state;
       memory.otherStreak = state.screenType === "other" ? (memory.otherStreak || 0) + 1 : 0;
       if (state.scoutedPlayer) memory.lastScoutAt = Date.now();
@@ -167,10 +183,20 @@ export async function runAutoplayLoop(ctx) {
           return { stopped: false, reason: "aborted", iterations };
         }
         if (res?.placement?.name != null) memory.placements[normName(res.placement.name)] = res.placement.boardSlot;
-        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "carousel"].includes(action.type) && !memory.pending) memory.pending = { ...action };
+        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "equipLocated", "carousel"].includes(action.type) && !memory.pending) memory.pending = { ...action };
         if (action.type === "scout") {
           memory.lastScoutAt = Date.now();
           memory.nextOpponent = ((action.opponentIndex ?? 0) + 1) % 8;
+        }
+        if (action.type === "move") {
+          const k = orbKey(action);
+          memory.orbTries = memory.orbTries || {};
+          memory.orbTries[k] = (memory.orbTries[k] || 0) + 1;
+          if (memory.orbTries[k] >= 3) {
+            memory.orbBlacklist = { ...(memory.orbBlacklist || {}), [k]: Date.now() + 60000 };
+            memory.orbTries[k] = 0;
+            log.warn(tag, "orbGuard()", `orb tại (${action.x},${action.y}) không nhặt được sau 3 lần — bỏ qua vị trí này 60s`, { key: k });
+          }
         }
         log.ok(`${tag} act`, `autoAct(${action.type})`, `${res?.ok === false ? "✗" : "✓"} ${res?.detail || action.type}`, { delayMs: res?.delayMs });
         if (res?.detail) onProgress?.(`▶ Lượt ${iterations} · ${res.detail}`);
@@ -183,6 +209,12 @@ export async function runAutoplayLoop(ctx) {
       if (e?.cancelled || aborted()) {
         log.info(tag, "runAutoplayLoop()", "đã dừng theo yêu cầu", { iterations });
         return { stopped: false, reason: "aborted", iterations };
+      }
+      if (/foreground/i.test(String(e?.message || ""))) {
+        consecutiveErrors = 0;
+        log.info(tag, "runAutoplayLoop()", "game không ở foreground khi gửi input — chờ anh quay lại game (không tính là lỗi)", { iterations });
+        await sleep(1500);
+        continue;
       }
       consecutiveErrors++;
       log.fail(tag, "runAutoplayLoop()", e, { iterations, consecutiveErrors });
@@ -217,8 +249,11 @@ export function verifyAction(action, before, after) {
   if (action.type === "place")
     return len(after, "board") > len(before, "board") || len(after, "bench") < len(before, "bench")
       ? { ok: true, detail: "board tăng hoặc bench giảm" } : { ok: false, detail: "board và bench không đổi" };
-  if (action.type === "equip")
-    return len(after, "items") < len(before, "items") ? { ok: true, detail: "đồ đã gắn" } : { ok: false, detail: "items không giảm" };
+  if (action.type === "combine")
+    return len(after, "items") < len(before, "items") ? { ok: true, detail: "đã ghép đồ (items giảm)" } : { ok: false, detail: "items không giảm" };
+  if (action.type === "equip" || action.type === "equipLocated")
+    return len(after, "items") < len(before, "items") || (after.board || []).some((u) => (u.items || []).length > 0)
+      ? { ok: true, detail: "đồ đã gắn" } : { ok: false, detail: "items không giảm" };
   if (action.type === "carousel")
     return after.screenType !== "carousel" || len(after, "board") > len(before, "board") || len(after, "bench") > len(before, "bench")
       ? { ok: true, detail: "đã chọn/rời carousel" } : { ok: false, detail: "vẫn ở carousel" };
