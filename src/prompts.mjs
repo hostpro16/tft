@@ -5,23 +5,9 @@
 // NOTE: keep this prompt SHORT (~900 chars). Tested on real 1280x720 TFT screenshots:
 // short prompt answers in ~6s; the old 2.6k-12k char schema prompt timed out (>30-60s) on free/deploy models.
 export function buildParsePrompt(kb) {
-  return `Đọc ảnh màn hình TFT này và CHỈ trả về JSON hợp lệ (không markdown, không giải thích):
-{"screenType":"planning|augment_choice|carousel|combat|scout|other","roundId":"vd 2-6","level":number|null,"gold":number|null,"hp":number|null,"timeLeftSec":number|null,"shop":["tướng trong shop"],"board":["tướng trên sân của mình"],"bench":["tướng ghế dự bị"],"items":["đồ chưa gắn"],"augmentsOffered":[{"name":"...","rarity":"Silver|Gold|Prismatic"}],"augmentsOwned":["..."],"traits":["trait của mình"],"scoutedPlayer":null,"orbs":[{"x":number,"y":number}]}
-
-Quy tắc:
-- Tên tướng: tiếng Anh như trong ảnh. Trait/đồ/augment: ghi đúng như thấy trong ảnh (tiếng Việt cũng được, vd "Dũng Sĩ", "Kim Long Lấp Lánh").
-- roundId lấy từ chỉ báo vòng trên cùng (vd "2-6"). level = "Cấp X". gold = số cạnh đồng vàng. hp = máu của mình ở bảng bên phải (tên mình tô sáng).
-- screenType: "planning" khi có shop + đồng hồ đếm ngược + quân đứng yên chờ (kể cả vòng PvE 1-x trước khi quái đánh, kể cả khi sân trống); "combat" CHỈ khi đang giao tranh thật sự (thấy tướng/quái đánh nhau, số sát thương, máu tụt, banner "Giao Tranh").
-- LUÔN điền shop (5 ô tướng đáy màn hình), traits (cột bên trái), board (các tướng trên sân) nếu thấy trong ảnh — kể cả khi screenType="combat"; đừng để [] nếu ảnh có.
-- shop PHẢI là mảng ĐÚNG 5 phần tử theo thứ tự 5 ô từ trái sang phải; ô trống/không có tướng ghi null (vd ["Elise", null, "Qiyana", "Nasus", "Xayah"]). augmentsOffered đúng 3 phần tử theo thứ tự 3 thẻ trái→phải.
-- bench: liệt kê tướng ghế dự bị theo thứ tự ô TRÁI → PHẢI (bỏ ô trống); board: theo hàng TRÊN → DƯỚI, mỗi hàng trái → phải. Nếu trên hàng chờ có RƯƠNG ĐỒ (chest/hòm đồ/vali loot) hãy ghi "Rương" vào bench đúng vị trí trái → phải — đừng bỏ qua.
-- hp = con số HP của mình ở bảng bên phải cạnh avatar của mình (số lớn, vd 17), không phải số nhỏ bên dưới.
-- augmentsOffered: CHỈ điền khi màn hình đang cho chọn 1 trong 3 augment (đủ 3 tên). Nếu đang xem bàn người khác: screenType "scout", "scoutedPlayer":{"name":...,"units":[...]}.
-- items: liệt kê các món đồ CHƯA GẮN đang nằm ở CỘT ĐỒ sát mép TRÁI màn hình (các ô icon vuông xếp dọc từ trên xuống dưới, phía trên cột trait). Đọc cả icon không có chữ (vd Kiếm B.F., Cung Gỗ, Giáp Lưới, Đai Khổng Lồ, Gậy Quá Khổ, Áo Choàng Bạc, Găng Đấu Tập, Nước Mắt Nữ Thần, Xẻng Vàng, Chảo Vàng) hoặc đồ hoàn chỉnh; ghi tên tiếng Việt/Anh như thấy, theo thứ tự trên → dưới. KHÔNG tính đồ đã gắn trên tướng, đồ trong shop. Luôn điền kể cả khi screenType="combat" (nếu cột đồ có icon).
-- orbs: CHỈ các quả cầu loot / đồ / đồng vàng lấp lánh rơi trên SÂN ĐẤU (không tính UI, shop, cột đồ bên trái). PHẢI liệt kê ĐẦY ĐỦ mọi orb đang thấy — kể cả orb vàng (tiền), orb xanh dương (trang bị), orb xanh lá, orb cầu vồng, orb nhỏ/lấp lánh ở mép sân hay gần linh thú — vì linh thú cần chạy tới nhặt ngay; đừng bỏ sót. Chú ý cả đồ rơi thường màu xanh dương / xám (trang bị) và vật phẩm rơi trên sân. Ghi toạ độ TÂM theo lưới 0-1000 (x: 0 mép trái → 1000 mép phải; y: 0 mép trên → 1000 mép dưới; ảnh 1280x700 thì x_norm = px/1.28, y_norm = py/0.7). Không có thì [].
-- Nếu màn hình là vòng CAROUSEL (các tướng xếp thành VÒNG TRÒN quanh giữa sàn, không có shop/ghế dự bị): screenType="carousel", board/bench để [], đừng đoán tướng trên sân.
-- KHÔNG BỊA; không chắc thì null hoặc [].
-- Nếu ảnh là màn hình KẾT THÚC trận (chữ "TOP 4", bảng xếp hạng cuối, chiến thắng/thất bại): trả đúng {"screenType":"other"} (không đoán vòng/cấp).`;
+  return `Read this TFT screenshot. Return ONLY valid JSON, no markdown:
+{"screenType":"planning|augment_choice|carousel|combat|scout|other","roundId":"x-y","level":0,"gold":0,"hp":0,"timeLeftSec":0,"shop":["5 shop units left-to-right, null if empty"],"board":["my units on board"],"bench":["bench units left-to-right; chest=Rương"],"items":["unassigned items in left item column top-down"],"augmentsOffered":[{"name":"","rarity":""}],"augmentsOwned":[],"traits":[],"scoutedPlayer":null,"orbs":[{"x":0,"y":0}]}
+Rules: screenType=planning if shop+timer+units idle (including PvE 1-x); combat only if really fighting (damage numbers/banner Giao Tranh). Units in English as shown. shop exactly 5 slots left-to-right with null. augmentsOffered only on 3-card augment choice. scout=viewing other board; carousel=units in a ring, no shop -> board/bench []; game over -> {"screenType":"other"}. orbs=all loot orbs on arena (not UI), center coords 0-1000 (x=px/1.28, y=py/0.7). Never invent; unsure -> null/[].`;
 }
 
 export function buildScoutPrompt(kb) {

@@ -16,16 +16,9 @@ export const META_FILTER = Object.freeze({
   hideSituational: true,
 });
 
-// OpenCode is the thinking source (no API keys). Free multimodal models via the local opencode CLI.
-// Free models have usage limits (429 "Free usage limit reached") -> we rotate through the fallback list.
-const MODEL_LIST = (
-  process.env.TFT_VISION_MODELS ||
-  process.env.TFT_VISION_MODEL ||
-  // Order matters (tested on the real 1280x720 TFT screenshot, compact prompt):
-  // - deploy/deepseek-v4.1-flash-1214 = chính "em" (model của phiên OpenCode này) — nhanh ~6s, không bị quota free
-  // - opencode/*-free = dự phòng khi hết quota free (có thể 429 "Free usage limit reached", chờ reset)
-  "deploy/deepseek-v4.1-flash-1214,opencode/muse-ember-1.1-free,opencode/deepseek-v4.1-flash-free,opencode/hy4-flash-free,opencode/mimo-v2.6-flash-free"
-)
+// OpenCode CLI là nguồn vision duy nhất (đã bỏ hẳn OpenRouter). Mặc định chỉ dùng model chính
+// deploy/deepseek-v4.1-flash-1214 (model của phiên OpenCode này); có thể override qua env nếu cần.
+const MODEL_LIST = (process.env.TFT_VISION_MODELS || process.env.TFT_VISION_MODEL || "deploy/deepseek-v4.1-flash-1214")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
@@ -34,26 +27,13 @@ export const OPENCODE = Object.freeze({
   bin: process.env.TFT_OPENCODE_BIN || null,
   visionModel: MODEL_LIST[0],
   visionModels: MODEL_LIST,
-  parseTimeoutMs: Number(process.env.TFT_PARSE_TIMEOUT_MS || 25000),
-  narrativeTimeoutMs: Number(process.env.TFT_NARRATIVE_TIMEOUT_MS || 20000),
+  parseTimeoutMs: Number(process.env.TFT_PARSE_TIMEOUT_MS || 45000),
+  narrativeTimeoutMs: Number(process.env.TFT_NARRATIVE_TIMEOUT_MS || 25000),
   // Auto scouting: capture the screen a few times while the user clicks through opponents.
   scoutWatchMs: Number(process.env.TFT_SCOUT_WATCH_MS || 24000),
   scoutIntervalMs: Number(process.env.TFT_SCOUT_INTERVAL_MS || 2600),
   scoutMaxParses: Number(process.env.TFT_SCOUT_MAX_PARSES || 5),
   useNarrative: process.env.TFT_USE_NARRATIVE !== "0",
-});
-
-// OpenRouter fallback models (used only if OpenCode CLI models fail: 429 free limit / timeout).
-// The key comes from the environment (OPENROUTER_API_KEY); no key needed from the user.
-// Default changed 2026-12-25: deepseek/deepseek-v4.1-flash-1214 via OpenRouter (~1.5s, ~$0.0003/parse, reads VN items well);
-// reasoning is disabled in openrouter.mjs unless TFT_OPENROUTER_REASONING=1. Fallback: gemini-3.1-flash-lite.
-export const OPENROUTER = Object.freeze({
-  models: (process.env.TFT_OPENROUTER_MODELS || "deepseek/deepseek-v4.1-flash-1214,google/gemini-3.1-flash-lite")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
-  parseTimeoutMs: Number(process.env.TFT_OPENROUTER_TIMEOUT_MS || 25000),
-  maxTokens: Number(process.env.TFT_OPENROUTER_MAX_TOKENS || 1200),
 });
 
 // How long to skip a failed OpenCode model before trying it again (ms).

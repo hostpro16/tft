@@ -1,10 +1,9 @@
 // Vision + thinking via the local OpenCode CLI (no API keys).
 // Logs every function entry/result/error with step + function tags, and rotates free models on 429/quota errors.
 import { runOpenCode, extractJson } from "./opencode.mjs";
-import { OPENCODE, OPENROUTER, MODEL_COOLDOWN } from "./config.mjs";
+import { OPENCODE, MODEL_COOLDOWN } from "./config.mjs";
 import { log } from "./logger.mjs";
 import { buildParsePrompt, buildScoutPrompt, buildNarrativePrompt } from "./prompts.mjs";
-import { openRouterChat, openRouterAvailable } from "./openrouter.mjs";
 
 let preferredModel = null; // last model that answered OK — tried first next time
 const modelCooldownUntil = new Map(); // model -> timestamp (skip models that just failed with 429/timeout)
@@ -31,7 +30,7 @@ function candidateModels(explicit) {
 }
 
 /**
- * Get a model answer: OpenCode CLI models first (skip those on cooldown), then OpenRouter direct fallback.
+ * Get a model answer via OpenCode CLI (model chính deploy/deepseek-v4.1-flash-1214; đã bỏ OpenRouter).
  * On quota/timeout: cool down that model and try the next one.
  * When switching model mid-game, starts a fresh OpenCode session (session model is fixed per session).
  */
@@ -41,33 +40,7 @@ async function callWithFallback({ step, fnName, explicitModel, sessionId, files,
   const cancelled = () => ({ ok: false, text: "", sessionId: sessionId || null, ms: 0, model: "?", provider: "none", error: "cancelled", cancelled: true, failedOver: tried.length > 0 });
   if (signal?.aborted) return cancelled();
 
-  // ---- 1) OpenRouter direct (reliable ~1.5s, ~$0.0007/call) when OPENROUTER_API_KEY is in env.
-  //         Tried first because OpenCode free models currently hit 429 "Free usage limit reached" and
-  //         deploy/deepseek sometimes stalls >25s on real game screenshots (see docs/GOTCHA.md).
-  if (!explicitModel && openRouterAvailable()) {
-    for (const orModel of OPENROUTER.models) {
-      if (signal?.aborted) return cancelled();
-      if (!openRouterAvailable()) break; // 402/401 ở model đầu → nghỉ cả OpenRouter, khỏi thử model sau
-      log.step(step, fnName, "call OpenRouter", { model: orModel, image: files?.[0] ? "yes" : "no", promptChars: prompt.length });
-      const r = await openRouterChat({
-        model: orModel,
-        prompt,
-        imagePath: files?.[0] || null,
-        maxTokens: OPENROUTER.maxTokens,
-        timeoutMs: OPENROUTER.parseTimeoutMs,
-        signal,
-      });
-      if (r.cancelled || signal?.aborted) return { ...r, sessionId: sessionId || null, provider: "openrouter", cancelled: true, error: "cancelled", failedOver: tried.length > 0 };
-      if (r.ok && r.text) {
-        log.ok(step, fnName, `OpenRouter answered in ${r.ms}ms`, { model: r.model, provider: "openrouter", chars: r.text.length, cost: r.usage?.cost });
-        return { ...r, sessionId: sessionId || null, provider: "openrouter", failedOver: tried.length > 0 };
-      }
-      log.warn(fnName, `OpenRouter lỗi với ${orModel}: ${r.error}`);
-      tried.push(r.model);
-    }
-  }
-
-  // ---- 2) OpenCode CLI models (models that failed recently are skipped via cooldown)
+  // Chỉ dùng model chính qua OpenCode CLI (đã bỏ hẳn OpenRouter theo yêu cầu anh ViAn).
   const models = candidateModels(explicitModel);
   for (let i = 0; i < models.length; i++) {
     if (signal?.aborted) return cancelled();
@@ -91,8 +64,8 @@ async function callWithFallback({ step, fnName, explicitModel, sessionId, files,
     log.warn(fnName, `OpenCode lỗi với model ${model}${quota ? " (hết quota free)" : timeout ? " (timeout)" : ""}: ${res.error} → nghỉ model này ${Math.round(coolMs / 1000)}s`);
   }
 
-  const err = last?.error || "Không model nào trả lời (OpenRouter + OpenCode đều lỗi)";
-  log.fail(step, fnName, new Error(err), { modelsTried: tried, openrouterAvailable: openRouterAvailable(), openrouterModels: OPENROUTER.models });
+  const err = last?.error || "Không model nào trả lời";
+  log.fail(step, fnName, new Error(err), { modelsTried: tried });
   return { ok: false, text: "", sessionId: sessionId || null, ms: 0, model: tried[0] || "?", provider: "none", failedOver: true, error: err };
 }
 
@@ -279,8 +252,7 @@ export async function narrate({ state, advice, opencodeSessionId = null, model =
 /** Which route the next call will likely take (for the overlay "data goes where" line). */
 export function routeInfo() {
   return {
-    available: openRouterAvailable() ? "openrouter" : "opencode",
-    openrouterModels: OPENROUTER.models,
+    available: "opencode",
     opencodeModels: OPENCODE.visionModels,
   };
 }
@@ -306,7 +278,7 @@ export async function locateAugments({ imagePath, names = [], signal = null, tim
 
 
 /** Find a good pick on the carousel ring (0-1000 grid). */
-export async function locateCarouselPick({ imagePath, priorityUnits = [], signal = null, timeoutMs = 15000 }) {
+export async function locateCarouselPick({ imagePath, priorityUnits = [], signal = null, timeoutMs = 25000 }) {
   const prompt = `Trong ảnh màn hình TFT đang ở vòng carousel (vòng tròn tướng xoay), tìm tướng phù hợp nhất để chọn, ưu tiên theo thứ tự: ${priorityUnits.join(", ") || "bất kỳ"}. Nếu không thấy tên nào thì chọn tướng bất kỳ đang xoay trên vòng tròn. Trả về CHỈ JSON hợp lệ: {"x":number,"y":number,"name":"..."} với x,y là tâm tướng theo lưới 0-1000 (gốc trên-trái). Nếu không thấy vòng carousel: {"x":null,"y":null}. Không giải thích.`;
   const res = await callWithFallback({ step: "locateCarouselPick", fnName: "locateCarouselPick()", explicitModel: null, sessionId: null, files: [imagePath], prompt, timeoutMs, archived: true, signal });
   if (res.cancelled || signal?.aborted) return { pick: null, error: "cancelled", cancelled: true, provider: res.provider, model: res.model };
@@ -318,7 +290,7 @@ export async function locateCarouselPick({ imagePath, priorityUnits = [], signal
 }
 
 /** Find an unassigned item on the left item bench and a target unit on the board (0-1000 grid). */
-export async function locateEquip({ imagePath, items = [], targetName = null, signal = null, timeoutMs = 15000 }) {
+export async function locateEquip({ imagePath, items = [], targetName = null, signal = null, timeoutMs = 25000 }) {
   const prompt = `Trong ảnh màn hình TFT, tìm 1 món đồ chưa gắn trên cột đồ bên trái (ưu tiên "${items[0] || "món đầu tiên"}") và tướng "${targetName || "bất kỳ"}" đang đứng trên sân. Trả về CHỈ JSON hợp lệ: {"item":{"x":number,"y":number},"unit":{"x":number,"y":number}} theo lưới 0-1000 (gốc trên-trái). Không thấy thì để null. Không giải thích.`;
   const res = await callWithFallback({ step: "locateEquip", fnName: "locateEquip()", explicitModel: null, sessionId: null, files: [imagePath], prompt, timeoutMs, archived: true, signal });
   if (res.cancelled || signal?.aborted) return { drag: null, error: "cancelled", cancelled: true, provider: res.provider, model: res.model };
@@ -333,7 +305,7 @@ export async function locateEquip({ imagePath, items = [], targetName = null, si
 
 
 /** Read item names from a zoomed crop of the left item bench column: returns { slots: { [slotIndex]: name } }. */
-export async function readItemColumn({ imagePath, occupied = [], signal = null, timeoutMs = 15000 }) {
+export async function readItemColumn({ imagePath, occupied = [], signal = null, timeoutMs = 25000 }) {
   const occ = [...new Set(occupied)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 9).sort((a, b) => a - b);
   if (!occ.length) return { slots: {}, error: null, provider: "none", model: null };
   const example = occ.map((i) => `"${i}":"tên hoặc null"`).join(",");

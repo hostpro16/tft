@@ -70,14 +70,12 @@ function renderRoute(route, last) {
   const tail = actionsFile ? ` · log: ${actionsFile}` : "";
   els.modelLine.title = "Ảnh chụp lưu tại data/sessions/<trận>/ (tối đa 10 ảnh). Hành động ghi tại data/sessions/<trận>/actions.jsonl" + tail;
   if (lastRoute?.provider && lastRoute?.model) {
-    const label = lastRoute.provider === "openrouter" ? "OpenRouter" : "OpenCode (local)";
-    const model = String(lastRoute.model).replace(/^openrouter\//, "");
+    const label = "OpenCode (local)";
+    const model = String(lastRoute.model);
     els.modelLine.textContent = `📤 Gửi ảnh tới: ${label} · ${model}`;
     return;
   }
-  if (r.available === "openrouter") {
-    els.modelLine.textContent = `📤 Gửi ảnh tới: OpenRouter (ưu tiên) · ${r.openrouterModels?.[0] || "?"}`;
-  } else if (r.available === "opencode") {
+  if (r.available === "opencode") {
     els.modelLine.textContent = `📤 Gửi ảnh tới: OpenCode (local) · ${r.opencodeModels?.[0] || "?"}`;
   }
 }
