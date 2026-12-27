@@ -11,6 +11,7 @@ export function buildParsePrompt(kb) {
 Quy tắc:
 - Tên tướng: tiếng Anh như trong ảnh. Trait/đồ/augment: ghi đúng như thấy trong ảnh (tiếng Việt cũng được, vd "Dũng Sĩ", "Kim Long Lấp Lánh").
 - roundId lấy từ chỉ báo vòng trên cùng (vd "2-6"). level = "Cấp X". gold = số cạnh đồng vàng. hp = máu của mình ở bảng bên phải (tên mình tô sáng).
+- screenType: "planning" khi có shop + đồng hồ đếm ngược + quân đứng yên chờ (kể cả vòng PvE 1-x trước khi quái đánh, kể cả khi sân trống); "combat" CHỈ khi đang giao tranh thật sự (thấy tướng/quái đánh nhau, số sát thương, máu tụt, banner "Giao Tranh").
 - LUÔN điền shop (5 ô tướng đáy màn hình), traits (cột bên trái), board (các tướng trên sân) nếu thấy trong ảnh — kể cả khi screenType="combat"; đừng để [] nếu ảnh có.
 - shop PHẢI là mảng ĐÚNG 5 phần tử theo thứ tự 5 ô từ trái sang phải; ô trống/không có tướng ghi null (vd ["Elise", null, "Qiyana", "Nasus", "Xayah"]). augmentsOffered đúng 3 phần tử theo thứ tự 3 thẻ trái→phải.
 - bench: liệt kê tướng ghế dự bị theo thứ tự ô TRÁI → PHẢI (bỏ ô trống); board: theo hàng TRÊN → DƯỚI, mỗi hàng trái → phải. Nếu trên hàng chờ có RƯƠNG ĐỒ (chest/hòm đồ/vali loot) hãy ghi "Rương" vào bench đúng vị trí trái → phải — đừng bỏ qua.

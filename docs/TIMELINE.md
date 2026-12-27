@@ -121,6 +121,7 @@
 - Tỉ lệ shop theo cấp: xem `shopOdds` trong `tables.json` (4-cost: lvl 7 = 10%, lvl 8 = 30%).
 - XP theo cấp: `expPerLevel` trong `tables.json` (lên cấp tốn 4 vàng mua 4 XP).
 - **Encounter Janna "Cheaper Levels"** (Set 19, banner đầu trận: "Janna giảm chi phí của mỗi cấp độ đi 2 XP."): mỗi cấp giảm 2 XP, sàn tối thiểu 2 XP. Mốc chuẩn: 2→3 = 2 (sàn), 3→4 = 4 (thay vì 6), 4→5 = 8 (10), 5→6 = 18 (20), 6→7 = 34 (36), 7→8 = 58 (60), 8→9 = 66 (68), 9→10 = 66 (68). Quan sát Ván #5: lvl 2 hiện `0/2`, lvl 3 hiện `0/4`. → lên cấp sớm hơn ~2 XP/cấp (tiết kiệm ~14 vàng tới lvl 9). Tool hiện chưa đọc encounter này; nếu cần, thêm `encounter` vào snapshot/vision.
+- **Encounter Teemo "Reroll Subscription"** (Set 19, banner đầu trận: "Teemo grants you free Shop rerolls every stage."): đầu mỗi stage nhận **reroll shop miễn phí** theo công thức **Stage + 2** (stage 2 = 4, stage 3 = 5, stage 4 = 6, stage 5 = 7, stage 6 = 8, stage 7 = 9); reroll chưa dùng **dồn sang stage sau**; tổng tới hết stage 5 = 22 reroll (~44 vàng), tới hết stage 6 = 30 reroll (~60 vàng). Nên để dành reroll cho mốc lên cấp (lvl 6 tìm 2-cost, lvl 7 tìm 3-cost, lvl 8 tìm 4-cost) thay vì spam sớm.
 - Mốc lên cấp tham chiếu (chuẩn, có thể lệch theo comp `levelling`: lvl 5 / lvl 6 / lvl 7 / Fast 8 / Fast 9): 2-1 lvl 4 · 2-5 lvl 5 · 3-2 lvl 6 · 4-1 lvl 7 · 4-5/5-1 lvl 8 · 5-5/6-1 lvl 9.
 
 ## 6. Nhật ký hiệu chỉnh thời gian thật (cần đo trong game)

@@ -639,7 +639,11 @@ async function doAnalyze(mode = "analyze") {
 // ---------- auto-play ----------
 function guardInput() {
   const fg = input.foreground();
-  const check = inputAllowed({ active: autoplayActive, gameTitle: fg.title, overlayFocused: win?.isFocused?.() === true });
+  // Overlay luôn on-top: win.isFocused() có thể trả true "ma" dù OS foreground đã là cửa sổ game.
+  // Chỉ coi overlay đang focus khi foreground thực tế KHÔNG phải cửa sổ game (khi đó gameTitleOk sẽ chặn).
+  const gameForeground = gameTitleOk(fg?.title || "");
+  const overlayFocused = win?.isFocused?.() === true && !gameForeground;
+  const check = inputAllowed({ active: autoplayActive, gameTitle: fg.title, overlayFocused });
   if (!check.ok) throw Object.assign(new Error("Không gửi input: " + check.reason), { cancelled: !autoplayActive });
   const metrics = input.screenMetrics();
   if (!metrics.width || !metrics.height) throw new Error("Không đọc được kích thước màn hình");
@@ -813,6 +817,9 @@ async function autoAct(action, { signal, step, shot, state, advice } = {}) {
   throw new Error(`Hành động auto chưa hỗ trợ: ${action.type}`);
 }
 
+// Sau khi đọc crop cột đồ thất bại, tạm nghỉ 20s để không gọi vision lặp lại mỗi lượt (tránh chậm/spam lỗi).
+let itemCropCooldownUntil = 0;
+
 /** Pixel item-column detection + crop name reading (shared by auto-play analyze and learn snapshots). */
 async function applyItemDetection(shot, state, signal) {
   // Vision often returns items: [] even when the left item column is full → count bright item icons from pixels,
@@ -824,7 +831,10 @@ async function applyItemDetection(shot, state, signal) {
       const slots = detectItemSlotsFromBitmap(img.getBitmap(), size.width, size.height, layout.itemSlots);
       const occupiedIdx = slots.filter((s) => s.occupied).map((s) => s.index);
       const before = state.items.length;
-      const mustRead = occupiedIdx.length > 0 && (before < occupiedIdx.length || state.items.some((n) => !n || n === "?"));
+      // Chỉ đọc tên đồ bằng crop khi đang planning (lúc cần combine/equip); màn combat/augment/other không cần
+      // → tiết kiệm 1 lượt vision (~4–9s) mỗi lần đọc ảnh, tránh trễ timer augment/planning.
+      const needNames = occupiedIdx.length > 0 && (before < occupiedIdx.length || state.items.some((n) => !n || n === "?"));
+      const mustRead = needNames && state.screenType === "planning" && Date.now() >= itemCropCooldownUntil;
       if (mustRead && !signal?.aborted && kb) {
         try {
           const crop = img.crop({ x: 0, y: Math.round(size.height * 0.245), width: Math.round(size.width * 0.05), height: Math.round(size.height * 0.515) });
@@ -846,11 +856,13 @@ async function applyItemDetection(shot, state, signal) {
             state.items = itemsFromSlotMap(resolved, occupiedIdx);
             log.ok("itemRead()", "đọc tên đồ từ crop cột đồ", { occupied: occupiedIdx, read: rr.slots, names: state.items, named, ms: rr.ms, model: rr.model, cost: rr.cost });
           } else {
+            itemCropCooldownUntil = Date.now() + 20000;
             state.items = mergeItemsWithSlots(state.items, occupiedIdx.length);
             log.warn("itemRead()", "crop không đọc được tên đồ — dùng placeholder", { occupied: occupiedIdx, err: rr.error || null });
           }
         } catch (e) {
           if (e?.cancelled || signal?.aborted) throw cancelError();
+          itemCropCooldownUntil = Date.now() + 20000;
           state.items = mergeItemsWithSlots(state.items, occupiedIdx.length);
           log.warn("itemRead()", "đọc crop cột đồ lỗi — dùng placeholder: " + (e?.message || e));
         }
