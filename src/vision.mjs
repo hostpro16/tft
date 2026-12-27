@@ -1,9 +1,10 @@
 // Vision + thinking via the local OpenCode CLI (no API keys).
 // Logs every function entry/result/error with step + function tags, and rotates free models on 429/quota errors.
 import { runOpenCode, extractJson } from "./opencode.mjs";
-import { OPENCODE, MODEL_COOLDOWN } from "./config.mjs";
+import { OPENCODE, OPENROUTER, MODEL_COOLDOWN } from "./config.mjs";
 import { log } from "./logger.mjs";
 import { buildParsePrompt, buildScoutPrompt, buildNarrativePrompt } from "./prompts.mjs";
+import { openRouterChat, openRouterAvailable } from "./openrouter.mjs";
 
 let preferredModel = null; // last model that answered OK — tried first next time
 const modelCooldownUntil = new Map(); // model -> timestamp (skip models that just failed with 429/timeout)
@@ -40,7 +41,31 @@ async function callWithFallback({ step, fnName, explicitModel, sessionId, files,
   const cancelled = () => ({ ok: false, text: "", sessionId: sessionId || null, ms: 0, model: "?", provider: "none", error: "cancelled", cancelled: true, failedOver: tried.length > 0 });
   if (signal?.aborted) return cancelled();
 
-  // Chỉ dùng model chính qua OpenCode CLI (đã bỏ hẳn OpenRouter theo yêu cầu anh ViAn).
+  // ---- 1) OpenRouter direct (nhanh ~1–2s, đọc ảnh TFT + tiếng Việt tốt) khi có credit.
+  if (!explicitModel && openRouterAvailable()) {
+    for (const orModel of OPENROUTER.models) {
+      if (signal?.aborted) return cancelled();
+      if (!openRouterAvailable()) break; // 402/401/403 ở model đầu → tạm nghỉ cả OpenRouter
+      log.step(step, fnName, "call OpenRouter", { model: orModel, image: files?.[0] ? "yes" : "no", promptChars: prompt.length });
+      const r = await openRouterChat({
+        model: orModel,
+        prompt,
+        imagePath: files?.[0] || null,
+        maxTokens: OPENROUTER.maxTokens,
+        timeoutMs: OPENROUTER.parseTimeoutMs,
+        signal,
+      });
+      if (r.cancelled || signal?.aborted) return { ...r, sessionId: sessionId || null, provider: "openrouter", cancelled: true, error: "cancelled", failedOver: tried.length > 0 };
+      if (r.ok && r.text) {
+        log.ok(step, fnName, `OpenRouter answered in ${r.ms}ms`, { model: r.model, provider: "openrouter", chars: r.text.length, cost: r.usage?.cost });
+        return { ...r, sessionId: sessionId || null, provider: "openrouter", failedOver: tried.length > 0 };
+      }
+      log.warn(fnName, `OpenRouter lỗi với ${orModel}: ${r.error}`);
+      tried.push(r.model);
+    }
+  }
+
+  // ---- 2) OpenCode CLI (model chính deploy/deepseek-v4.1-flash-1214) — fallback khi OpenRouter lỗi/hết credit.
   const models = candidateModels(explicitModel);
   for (let i = 0; i < models.length; i++) {
     if (signal?.aborted) return cancelled();
@@ -65,7 +90,7 @@ async function callWithFallback({ step, fnName, explicitModel, sessionId, files,
   }
 
   const err = last?.error || "Không model nào trả lời";
-  log.fail(step, fnName, new Error(err), { modelsTried: tried });
+  log.fail(step, fnName, new Error(err), { modelsTried: tried, openrouterAvailable: openRouterAvailable(), openrouterModels: OPENROUTER.models });
   return { ok: false, text: "", sessionId: sessionId || null, ms: 0, model: tried[0] || "?", provider: "none", failedOver: true, error: err };
 }
 
@@ -252,7 +277,8 @@ export async function narrate({ state, advice, opencodeSessionId = null, model =
 /** Which route the next call will likely take (for the overlay "data goes where" line). */
 export function routeInfo() {
   return {
-    available: "opencode",
+    available: openRouterAvailable() ? "openrouter" : "opencode",
+    openrouterModels: OPENROUTER.models,
     opencodeModels: OPENCODE.visionModels,
   };
 }

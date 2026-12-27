@@ -36,6 +36,17 @@ export const OPENCODE = Object.freeze({
   useNarrative: process.env.TFT_USE_NARRATIVE !== "0",
 });
 
+// OpenRouter direct (ưu tiên khi có credit): nhanh + đọc ảnh TFT/tiếng Việt tốt, dùng reasoning off.
+// Model 1: deepseek/deepseek-v4.1-flash-1214 (~1.5s, rẻ, chính xác); Model 2 dự phòng: google/gemini-3.1-flash-lite.
+export const OPENROUTER = Object.freeze({
+  models: (process.env.TFT_OPENROUTER_MODELS || "deepseek/deepseek-v4.1-flash-1214,google/gemini-3.1-flash-lite")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  parseTimeoutMs: Number(process.env.TFT_OPENROUTER_TIMEOUT_MS || 25000),
+  maxTokens: Number(process.env.TFT_OPENROUTER_MAX_TOKENS || 1200),
+});
+
 // How long to skip a failed OpenCode model before trying it again (ms).
 export const MODEL_COOLDOWN = Object.freeze({
   quotaMs: Number(process.env.TFT_MODEL_QUOTA_COOLDOWN_MS || 10 * 60 * 1000),
