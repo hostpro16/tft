@@ -142,6 +142,28 @@ test("runner remembers a placement so the next iteration equips an item onto tha
   assert.equal(acts[1].targetName, carry);
 });
 
+test("runner verifies a failed combine and skips that pair so buying continues (no stuck loop)", async () => {
+  const acts = [];
+  let n = 0;
+  const state = planning({ stage: 1, roundId: "2-7", level: 4, gold: 44, shop: [{ name: "Briar", cost: 1 }], items: ["Recurve Bow", "B.F. Sword"] });
+  await runAutoplayLoop({
+    signal: new AbortController().signal,
+    kb,
+    log: quietLog,
+    sleep: async () => {},
+    capture: async () => "shot.jpg",
+    analyze: async () => {
+      n++;
+      if (n <= 2) return { state, advice: adviceForForCombine() };
+      return { state: planning({ gameEnded: true }), advice: adviceFor() };
+    },
+    act: async (a) => { acts.push(a); return { ok: true, delayMs: 0 }; },
+    locateAugment: async () => [],
+  });
+  assert.deepEqual(acts.map((a) => a.type), ["combine", "buy"]);
+});
+const adviceForForCombine = () => ({ frame: { candidates: [{ compId: null, name: "Test", units: [] }] }, augment: null, header: { stage: 1, roundId: "2-7" } });
+
 test("runner advances the scout opponent index and cooldown after scouting", async () => {
   const acts = [];
   let n = 0;

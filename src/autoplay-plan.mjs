@@ -212,13 +212,16 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
         for (const it of list.slice(0, 4)) push(kb?.findItem?.(it.item));
         return out;
       })();
-      let a = compIdxs[0];
-      let b = compIdxs[1];
+      const skip = memory.combineSkip || {};
+      const pairOk = (x, y) => !((skip[`${x}-${y}`] || 0) > now);
+      let a = null;
+      let b = null;
       let guideItem = null;
       outer: for (const g of guideItems) {
         const want = new Set(g.composition);
         for (let x = 0; x < compIdxs.length; x++) {
           for (let y = x + 1; y < compIdxs.length; y++) {
+            if (!pairOk(compIdxs[x], compIdxs[y])) continue;
             const ia = compItemId(compIdxs[x]);
             const ib = compItemId(compIdxs[y]);
             if (ia && ib && ia !== ib && want.has(ia) && want.has(ib)) {
@@ -230,7 +233,14 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
           }
         }
       }
-      return [{
+      if (a == null) {
+        for (let x = 0; x < compIdxs.length && a == null; x++) {
+          for (let y = x + 1; y < compIdxs.length; y++) {
+            if (pairOk(compIdxs[x], compIdxs[y])) { a = compIdxs[x]; b = compIdxs[y]; break; }
+          }
+        }
+      }
+      if (a != null && b != null) return [{
         type: "combine",
         itemSlotA: a,
         itemSlotB: b,

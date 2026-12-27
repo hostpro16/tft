@@ -118,6 +118,12 @@ export async function runAutoplayLoop(ctx) {
           log.info(tag, "verifyAction()", `carousel chưa chọn được (${check.detail}) — sẽ click lại vòng sau`, { detail: check.detail });
         } else {
           memory.failedStreak++;
+          if (memory.pending.type === "combine" && Number.isInteger(memory.pending.itemSlotA) && Number.isInteger(memory.pending.itemSlotB)) {
+            // Item names/crops can be misread (icon mismatch) → don't retry the same drag forever; skip this pair for 60s and move on.
+            const key = `${memory.pending.itemSlotA}-${memory.pending.itemSlotB}`;
+            memory.combineSkip = { ...(memory.combineSkip || {}), [key]: Date.now() + 60000 };
+            log.warn(tag, "verifyAction()", `ghép đồ ${key} không hiệu lực — bỏ qua cặp ô này 60s để mua tướng/lên cấp tiếp`, { key });
+          }
           log.warn(tag, "verifyAction()", `${memory.pending.type} ${memory.pending.name || ""} KHÔNG thấy hiệu lực (${memory.failedStreak}/4): ${check.detail}`, { action: memory.pending, before: memory.prevState, after: state });
           if (memory.failedStreak >= 4) {
             const reason = `${memory.failedStreak} hành động liên tiếp không có hiệu lực — dừng để anh kiểm tra toạ độ/log`;
@@ -184,7 +190,7 @@ export async function runAutoplayLoop(ctx) {
           return { stopped: false, reason: "aborted", iterations };
         }
         if (res?.placement?.name != null) memory.placements[normName(res.placement.name)] = res.placement.boardSlot;
-        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "equipLocated", "carousel", "sellBench"].includes(action.type) && !memory.pending) memory.pending = { ...action };
+        if (res?.ok !== false && ["buy", "buyXp", "reroll", "augment", "place", "equip", "equipLocated", "combine", "carousel", "sellBench"].includes(action.type) && !memory.pending) memory.pending = { ...action };
         if (action.type === "scout") {
           memory.lastScoutAt = Date.now();
           memory.nextOpponent = ((action.opponentIndex ?? 0) + 1) % 8;
