@@ -173,6 +173,14 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
     const chestIdx = bench.findIndex((u) => isChestName(u?.name ?? u));
     if (chestIdx >= 0) {
       const nm = typeof bench[chestIdx] === "string" ? bench[chestIdx] : bench[chestIdx].name;
+      const key = `${chestIdx}:${normName(nm)}`;
+      const seen = memory.chestSeen;
+      const confirmed = seen && seen.key === key && now - seen.at <= 8000;
+      if (!confirmed) {
+        // Vision occasionally misreads a champion on the bench as "Rương" — require two frames before selling.
+        memory.chestSeen = { key, at: now };
+        return wait(700, `Thấy "${nm}" trên hàng chờ (#${chestIdx + 1}) — chờ khung sau xác nhận mới kéo bán (tránh bán nhầm tướng).`);
+      }
       return [{
         type: "sellBench",
         benchIndex: chestIdx,
@@ -180,6 +188,7 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
         reason: `Kéo bán rương đồ trên hàng chờ (#${chestIdx + 1}) để mở rương lấy vật phẩm/đồ chọn lấy.`,
       }];
     }
+    memory.chestSeen = null;
   }
 
   // 2) Items: combine two components into a completed item FIRST (quick drag inside the item column, no board needed).
@@ -238,11 +247,15 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
   // 4) Equip a completed item (or the first unknown item) onto the carry / a board champion.
   if (items.length) {
     const equipIdx = items.findIndex((n) => n && n !== "?" && !isItemComponent(kb, n));
-    const unknownIdx = items.findIndex((n) => n === "?");
     const restIdx = items.findIndex((n) => n && n !== "?");
-    const chosenIdx = equipIdx >= 0 ? equipIdx : restIdx >= 0 ? restIdx : unknownIdx;
-    if (chosenIdx < 0) return wait(900, "Cột đồ chưa đọc được tên món nào — chờ ảnh sau.");
+    const chosenIdx = equipIdx >= 0 ? equipIdx : restIdx;
+    if (chosenIdx < 0) {
+      // All item names are placeholders ("?") — don't drag an unknown item onto a champion; let buying/placing continue.
+    } else {
     const chosenItem = items[chosenIdx];
+    // Drop placements for units no longer on the board/bench (sold or vision changed) so we never equip onto empty hexes.
+    const presentKeys = new Set([...board, ...bench].map((u) => normName(u?.name)).filter(Boolean));
+    for (const k of Object.keys(placements)) if (!presentKeys.has(k)) delete placements[k];
     // Guide-aware target: the unit whose comp build lists this item (tank items → Braum/Swain), else the carry.
     let guideOwner = null;
     const chosenKb = kb?.findItem?.(chosenItem) || null;
@@ -294,6 +307,7 @@ export function planAutoplay({ state, advice = {}, kb, memory = {}, now = Date.n
         targetName: boardTarget,
         reason: `Lắp/ghép đồ "${chosenItem}" lên ${boardTarget} trên sân (nhờ vision định vị đồ + tướng).`,
       }];
+    }
     }
   }
 

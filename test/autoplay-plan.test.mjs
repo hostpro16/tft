@@ -128,11 +128,41 @@ test("isChestName detects VN/EN loot chest names", () => {
   assert.equal(isChestName(null), false);
 });
 
-test("planning drag-sells a loot chest on the bench (sellBench) before items/buy", () => {
-  const actions = planAutoplay({ state: stateOf({ bench: [{ name: "Rương" }, { name: names[0] }], gold: 20, items: [], shop: [] }), advice: adviceFor(), kb, memory: {} });
-  assert.equal(actions[0].type, "sellBench");
-  assert.equal(actions[0].benchIndex, 0);
-  assert.match(actions[0].reason, /rương/);
+test("planning drag-sells a loot chest on the bench (sellBench) only after a second confirmation frame", () => {
+  const memory = {};
+  const s = stateOf({ bench: [{ name: "Rương" }, { name: names[0] }], gold: 20, items: [], shop: [] });
+  const first = planAutoplay({ state: s, advice: adviceFor(), kb, memory, now: 100000 });
+  assert.equal(first[0].type, "wait");
+  const second = planAutoplay({ state: s, advice: adviceFor(), kb, memory, now: 100600 });
+  assert.equal(second[0].type, "sellBench");
+  assert.equal(second[0].benchIndex, 0);
+  assert.match(second[0].reason, /rương/);
+});
+
+test("stale placement for a sold/absent unit is ignored; equip targets a unit actually on the board", () => {
+  const memory = { placements: { ghostunit: 13 } };
+  const actions = planAutoplay({
+    state: stateOf({ level: 4, board: [{ name: names[0] }], items: ["Giant's Belt"] }),
+    advice: adviceFor({ finalComp: { compId: comp.id, levelling: "Standard", rollLevel: 7, carry: { name: names[0] }, units: names.map((n) => ({ name: n })) } }),
+    kb,
+    memory,
+  });
+  assert.equal(actions[0].type, "equipLocated");
+  assert.equal(actions[0].targetName, names[0]);
+  assert.equal(memory.placements.ghostunit, undefined);
+});
+
+test("unknown placeholder item '?' does not block buying champions", () => {
+  const actions = planAutoplay({
+    state: stateOf({
+      stage: 1, roundId: "1-3", level: 2, gold: 4, board: [], bench: [], items: ["?"],
+      shop: [{ name: "Gnar", cost: 1 }, { name: "Kaitlyn", cost: 1 }],
+    }),
+    advice: adviceFor({ header: { stage: 1, roundId: "1-3" } }),
+    kb,
+    memory: {},
+  });
+  assert.equal(actions[0].type, "buy");
 });
 
 test("loot orbs are picked up before a chest on the bench", () => {
