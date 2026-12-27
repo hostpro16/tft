@@ -25,15 +25,14 @@
 
       <section class="mode-box">
         <div class="mode-grid">
-          <button id="btnAuto" class="btn btn-main btn-auto" title="Tự chơi: tự chụp, tự quyết, tự click (F10 để bật/tắt)">
-            <span>▶ Tự chơi</span><kbd>F10</kbd>
+          <button id="btnAnalyze" class="btn btn-main btn-primary" title="Chụp màn hình hiện tại và phân tích (F8)">
+            <span>🎯 Phân tích</span><kbd>F8</kbd>
           </button>
-          <button id="btnLearn" class="btn btn-main btn-learn" title="Học anh chơi: chỉ ghi ảnh + toạ độ chuột/phím + trạng thái, không bấm gì vào game (F4 bật/tắt)">
-            <span>🎓 Học chơi</span><kbd>F4</kbd>
+          <button id="btnScout" class="btn btn-main btn-ghost" title="Chụp bàn đối thủ đang xem và soi lobby (F9)">
+            <span>👁 Soi lobby</span><kbd>F9</kbd>
           </button>
         </div>
-        <div id="autoStatus" class="auto-status">Chưa bật — chọn Tự chơi (F10) hoặc Học chơi (F4)</div>
-        <div id="learnStatus" class="learn-status hidden"></div>
+        <div id="statusLine" class="auto-status">Chụp ảnh khi anh cần gợi ý — bấm Phân tích (F8) hoặc Soi lobby (F9)</div>
         <div id="progress" class="progress hidden">
           <span class="spinner"></span>
           <span id="progressText" class="progress-text"></span>
@@ -51,21 +50,15 @@
       <main id="content" class="content">
         <div class="empty">
           <div class="empty-title">Sẵn sàng nè anh</div>
-          <div class="steps">Vào trận rồi chọn <b>▶ Tự chơi</b> (<b>F10</b>) để em tự đánh, hoặc <b>🎓 Học chơi</b> (<b>F4</b>) để em ghi lại cách anh chơi (chỉ ghi, không bấm gì vào game).</div>
+          <div class="steps">Vào trận, tới thời điểm quan trọng (planning, augment, carousel…) thì bấm <b>🎯 Phân tích</b> (<b>F8</b>) — em chụp 1 ảnh, đọc trận và gợi ý. Mở bàn đối thủ thì bấm <b>👁 Soi lobby</b> (<b>F9</b>).</div>
         </div>
       </main>
 
       <details class="manual">
-        <summary>Thủ công (F5 · F8 · F9 · F6)</summary>
+        <summary>Thủ công (F5 · F6)</summary>
         <div class="buttons">
           <button id="btnSync" class="btn btn-sync" title="Khảo sát lại kho tri thức MetaTFT (F5)">
             <span>🔄 Nạp tri thức</span><kbd>F5</kbd>
-          </button>
-          <button id="btnAnalyze" class="btn btn-primary" title="Phân tích màn hình hiện tại (F8)">
-            <span>🎯 Phân tích</span><kbd>F8</kbd>
-          </button>
-          <button id="btnScout" class="btn btn-ghost" title="Soi bàn đối thủ đang xem (F9)">
-            <span>👁 Soi lobby</span><kbd>F9</kbd>
           </button>
           <button id="btnNew" class="btn btn-ghost" title="Bắt đầu trận mới (F6)">
             <span>🆕 Trận mới</span><kbd>F6</kbd>
@@ -75,7 +68,7 @@
 
       <footer class="footer">
         <span id="modelLine" title="Nơi nhận ảnh chụp của anh">Đang kiểm tra nơi nhận ảnh…</span>
-        <span class="footer-keys">F10 tự chơi · F4 học chơi · F7 ẩn</span>
+        <span class="footer-keys">F8 phân tích · F9 soi lobby · F7 ẩn</span>
       </footer>
     </div>
     <script src="./renderer.js"></script>

@@ -1,4 +1,4 @@
-// Run only the project's tests (test/*.test.mjs) — avoids `node --test` scanning node_modules (koffi deps need ws/prettier).
+// Run only the project's tests (test/*.test.mjs) - avoids `node --test` scanning node_modules.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

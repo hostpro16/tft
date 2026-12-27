@@ -653,40 +653,10 @@ body {
 .btn-auto:hover {
   border-color: #6ee7b7;
 }
-.btn-auto-on {
-  background: linear-gradient(180deg, #6b1f1f, #461414);
-  border-color: #ff8d85;
-  color: #ffe1de;
-}
-
-/* Simplified auto-play-first layout */
-.auto-box {
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.auto-box .btn-auto {
-  width: 100%;
-  padding: 10px 12px;
-  font-size: 14px;
-  font-weight: 700;
-  justify-content: center;
-  gap: 8px;
-}
-.auto-box .btn-auto kbd {
-  margin-left: auto;
-}
 .auto-status {
   font-size: 11.5px;
   color: var(--muted);
   text-align: center;
-}
-.auto-box .progress {
-  margin: 0 -12px -8px;
-  border-top: 1px solid var(--line);
-  border-bottom: 0;
 }
 details.manual {
   border-bottom: 1px solid var(--line);
@@ -704,7 +674,7 @@ details.manual > summary::before { content: "▸ "; }
 details.manual[open] > summary::before { content: "▾ "; }
 details.manual .buttons { border-bottom: 0; padding-top: 0; }
 
-/* Compact mode: tiny strip while auto-play is running */
+/* Compact mode: tiny strip */
 body.compact .kbline,
 body.compact details.manual,
 body.compact .footer,
@@ -713,19 +683,11 @@ body.compact #scoutBanner,
 body.compact #report { display: none !important; }
 body.compact #app { min-height: 0; }
 body.compact .topbar { padding: 4px 10px; }
-body.compact .auto-box { padding: 6px 10px 7px; gap: 5px; }
-body.compact .auto-box .btn-auto { padding: 7px 10px; font-size: 13px; }
 body.compact .auto-status { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.compact .auto-box .progress { margin: 0 -10px -7px; padding: 5px 10px; }
 
-/* Two main modes: Tu choi (F10) + Hoc choi (F4) */
+/* Two main buttons: Phan tich (F8) + Soi lobby (F9) */
 .mode-box { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn-main { width: 100%; justify-content: center; padding: 10px 8px; font-size: 13.5px; font-weight: 700; }
-.btn-learn { background: linear-gradient(180deg, #23415c, #17304a); border-color: #4a8fd0; color: #e2f2ff; }
-.btn-learn:hover { filter: brightness(1.1); }
-.btn-learn-on { background: linear-gradient(180deg, #2f6a9c, #1f4d74); border-color: #7fc3ff; color: #fff; }
-.learn-status { font-size: 11.5px; color: #bfe0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.compact .mode-box { padding: 5px 8px 6px; gap: 4px; }
 body.compact .btn-main { padding: 7px 6px; font-size: 12.5px; }
-body.compact .learn-status { font-size: 10.5px; }

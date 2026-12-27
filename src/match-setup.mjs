@@ -1,7 +1,7 @@
 // "Setup ván mới": agent runs scripts/setup-match.mjs when the user says
 // "setup ván mới đi, tôi chuẩn bị vào trận này".
 // It prepares data for the next game and drops a marker; the running app consumes
-// the marker on the next F10/auto/analyze/F6 (no restart needed).
+// the marker on the next F8/F9/F6 (no restart needed).
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";

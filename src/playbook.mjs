@@ -1,4 +1,4 @@
-// Playbook: structured lessons learned from top-placed manual matches, consumed by auto-play & advisor.
+// Playbook: structured lessons learned from top-placed manual matches, consumed by advisor.
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./config.mjs";

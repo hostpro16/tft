@@ -210,3 +210,10 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - **Test:** 128/128 pass; `docs/GOTCHA.md` mục "Auto-play — các bẫy Ván #6–#10"; `docs/DEBUG.md` mục 4b. Git: `origin/main`, commit mới nhất sau khi push.
 - **App:** Electron main pid **24392** (bản mới nhất, có OpenRouter ưu tiên). History hiện có các record test auto #6–#10 trạng thái `playing` (do bấm thử khi chưa có game/chưa xong) — không phải ván tính rank; khi anh ViAn muốn chơi ván thật → `node scripts/setup-match.mjs` để tạo marker ván mới rồi mở game, bấm **▶ Tự chơi / F10** (nhớ để TFT foreground, không chat liên tục khi đang auto).
 - **TODO còn mở:** auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; vision noise (comp/board/2★); carousel ưu tiên mảnh ghép theo build; màn chọn vật phẩm sau khi mở rương; giảm token/skip vision khi combat.
+
+
+## Chốt phiên 2026-12-27 tối — bỏ auto-play/Học chơi, quân sư thuần logic
+
+- App chỉ còn **quân sư thuần logic**: bấm **F8 Phân tích** / **F9 Soi lobby** tại thời điểm quan trọng → chụp 1 ảnh, đọc trận, engine gợi ý. Không auto-play, không ghi/log bàn phím-chuột, không koffi, chỉ lưu ảnh thuần.
+- Tiết kiệm token: cache ảnh trùng, không tự soi lobby, không narrative LLM, max_tokens 800.
+- Test 53/53; docs/DECISIONS.md mục F; README/AGENTS đã cập nhật.

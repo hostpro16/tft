@@ -89,3 +89,9 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
   - Học chơi (giữ lâu): `data/history/<sessionId>/learn/shots/shot-*.jpg` — trần 300 ảnh/ván, chỉ giữ ảnh **10 ván học gần nhất**; kèm `shots/index.jsonl`, `snapshots.jsonl`, `inputs.jsonl`, `summary.json`, `analysis.md`, `result.json`.
   - Vision tạm (bị GC): `data/sessions/<sessionId>/` — `learn-*.jpg` (Học), `auto-*.jpg`, `scout-*.jpg` (Tự chơi); media GC giữ 10 ảnh/session, trần 300 ảnh / 200 MB / 7 ngày.
   - Token & cost từng lượt: `data/logs/app.log` (dòng `usage: {prompt_tokens, completion_tokens, total_tokens, cost}`).
+
+
+## Cập nhật 2026-12-27 tối — quân sư thuần logic
+
+- Bỏ koffi (không inject chuột/phím), bỏ ghi input bàn phím/chuột; app chỉ chụp ảnh khi bấm F8/F9 và lưu ảnh thuần.
+- Vision mặc định OPENROUTER.maxTokens = 800; không gọi narrative LLM; cache ảnh trùng (sha1) để tiết kiệm token.

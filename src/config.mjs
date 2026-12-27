@@ -33,7 +33,7 @@ export const OPENCODE = Object.freeze({
   scoutWatchMs: Number(process.env.TFT_SCOUT_WATCH_MS || 24000),
   scoutIntervalMs: Number(process.env.TFT_SCOUT_INTERVAL_MS || 2600),
   scoutMaxParses: Number(process.env.TFT_SCOUT_MAX_PARSES || 5),
-  useNarrative: process.env.TFT_USE_NARRATIVE !== "0",
+  useNarrative: process.env.TFT_USE_NARRATIVE === "1", // tắt mặc định để tiết kiệm token (engine advice đã đủ)
 });
 
 // OpenRouter direct (ưu tiên khi có credit): nhanh + đọc ảnh TFT/tiếng Việt tốt, dùng reasoning off.
@@ -44,7 +44,7 @@ export const OPENROUTER = Object.freeze({
     .map((s) => s.trim())
     .filter(Boolean),
   parseTimeoutMs: Number(process.env.TFT_OPENROUTER_TIMEOUT_MS || 25000),
-  maxTokens: Number(process.env.TFT_OPENROUTER_MAX_TOKENS || 1200),
+  maxTokens: Number(process.env.TFT_OPENROUTER_MAX_TOKENS || 800),
 });
 
 // How long to skip a failed OpenCode model before trying it again (ms).
@@ -60,8 +60,12 @@ export const HOTKEYS = Object.freeze({
   scout: "F9",     // Soi bàn đối thủ đang xem (thủ công)
   newGame: "F6",   // Trận mới
   toggle: "F7",    // Ẩn/hiện overlay
-  autoPlay: "F10", // Bật/tắt auto-play (tự click, tự chơi)
-  learn: "F4",     // Bật/tắt chế độ Học anh chơi (chỉ ghi, không gửi input)
+});
+
+// Tiết kiệm token: chỉ gọi vision khi anh bấm F8/F9 (không polling nền).
+// Tắt narrative LLM mặc định (engine advice đã đủ); bật lại bằng TFT_USE_NARRATIVE=1.
+export const TOKEN_SAVING = Object.freeze({
+  cacheSameShot: process.env.TFT_TOKEN_CACHE !== "0",
 });
 
 export const KB_FRESH_MS = 60 * 60 * 1000; // 1 hour

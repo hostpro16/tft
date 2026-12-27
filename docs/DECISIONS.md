@@ -85,3 +85,10 @@
 - Dữ liệu học ở **`data/history/<id>/learn/`** (không phải data/sessions) để không bị `pruneOldSessions(5 ngày)`/`runMediaGc` xoá. Ảnh: trần 300/ván, giữ ảnh 10 ván học gần nhất (`pruneLearnShots` ở stop + startup + setup-match). `TFT_LEARN_VISION=0` = tắt hẳn vision (chỉ ảnh+input, dừng thủ công).
 - Phân tích sau trận: `scripts/analyze-learn.mjs <sessionId> [--placement N]` + `history.mjs result`. Chỉ ván top 4+ (ưu tiên top 1–2) mới ghi playbook; top thấp → lesson lỗi.
 - Playbook: `data/playbook/index.json` + `PLAYBOOK.md` (seed từ Ván #3, comp Trickshot 431022). `src/playbook.mjs` validate + cache theo mtime; patch khác KB → bỏ qua. Auto tiêu thụ: mốc lên cấp (`levelRounds`), luật roll (`roll.level/fromRound/floorGold`), `itemOrder` cho ghép/lắp đồ, `augments` +0.08 điểm trong `scoreAugments`.
+
+## F. Bỏ auto-play + Học chơi → quân sư thuần logic (2026-12-27)
+
+- ✅ [2026-12-27, anh ViAn chốt] **Xoá hẳn chế độ ▶ Tự chơi (F10) và 🎓 Học chơi (F4)**; app chỉ còn quân sư: chụp ảnh theo yêu cầu (F8/F9) → AI đọc trận → engine logic gợi ý. Lý do: thao tác inject chuột/phím + đọc UI nhỏ bằng vision quá thiếu ổn định, dễ kẹt/bán nhầm tướng.
+- ✅ **Không ghi log bàn phím/chuột**, không inject input, bỏ koffi và input-win/ction-safety/utoplay-*/learn-*/game-layout/item-detect. Chỉ lưu **ảnh thuần** (data/sessions/<trận>/).
+- ✅ **Tiết kiệm token:** không polling nền; chỉ gọi vision khi bấm F8/F9; ảnh trùng (sha1) → dùng lại kết quả, bỏ qua vision; không tự soi lobby (bấm F9 thủ công); tắt narrative LLM (engine advice đủ); TFT_OPENROUTER_MAX_TOKENS mặc định 800.
+- ✅ **Chụp ảnh đúng thời điểm quan trọng:** user bấm F8 lúc planning (shop+vàng+đồng hồ) / augment / carousel / sau roll; F9 khi mở bàn đối thủ. Overlay hướng dẫn trực tiếp.

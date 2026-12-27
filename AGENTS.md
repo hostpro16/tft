@@ -5,9 +5,10 @@
 
 ## Dự án là gì
 
-Tool **TFT Quân Sư** cho Windows (Electron): tự chụp màn hình game TFT → AI đọc trận (OpenRouter/OpenCode, có fallback) → đối chiếu kho tri thức MetaTFT (Set 19, filter: Ranked · patch mới nhất · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational) → **tự click, tự chơi một ván** (auto-play) và hiển thị lời khuyên trên overlay nhỏ gọn.
+Tool **TFT Quân Sư** cho Windows (Electron) — **chế độ quân sư thuần logic (chốt 2026-12-27)**: anh ViAn bấm **F8 Phân tích** / **F9 Soi lobby** → app chụp **1 ảnh** tại thời điểm quan trọng → AI đọc trận (OpenRouter/OpenCode, có fallback) → engine logic (`advisor.mjs`) đối chiếu kho tri thức MetaTFT (Set 19, filter: Ranked · patch mới nhất · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational) → hiển thị lời khuyên trên overlay.
 
-- **Auto-play (đổi hướng 2026-12-25, anh ViAn xác nhận):** tool **được phép** inject chuột/phím vào game bằng `koffi` FFI + `user32.dll` (SendInput/mouse_event/keybd_event). Anh ViAn đã được cảnh báo rủi ro ToS/ban của Riot và chấp nhận. **Không** đọc bộ nhớ game, **không** sửa file game; luôn có Dừng khẩn cấp (F10 / nút Dừng) và log chi tiết.
+- **ĐÃ XOÁ auto-play & Học chơi (2026-12-27):** không inject chuột/phím, không đọc/log bàn phím/chuột, không koffi. Chỉ **lưu ảnh thuần** (`data/sessions/<trận>/*.jpg`) do người dùng chủ động chụp. Không gọi narrative LLM; engine quân sư thuần logic.
+- **Tiết kiệm token:** không polling nền; ảnh trùng lần phân tích trước → cache, không gọi lại vision; không tự soi lobby (F9 thủ công); `max_tokens` vision 800.
 - Ngôn ngữ giao tiếp với anh ViAn: tiếng Việt (xưng "em", gọi "anh ViAn"). Code, tên biến, log: tiếng Anh.
 - Triết lý quyết định: **timeline trận đấu (giây/phút) là gốc** → tempo vòng → khung đội → augment → scout lobby tránh trùng → chốt đội hình cuối.
 - Mục tiêu chất lượng qua từng ván: **Ván #1 sửa nhiều lỗi → #2 ít lỗi hơn → #3, #4, #5, #6 mượt dần** nhờ lịch sử ván + bài học tích luỹ.
@@ -24,7 +25,7 @@ Tool **TFT Quân Sư** cho Windows (Electron): tự chụp màn hình game TFT �
 | `docs/SCRIPTS.md` | Lệnh chạy, script, biến môi trường, module |
 | `docs/DEBUG.md` | **Cách đọc log & debug auto-play (BẮT BUỘC đọc khi có lỗi)** |
 | `docs/EXPERIENCE.md` | **Quy trình setup ván mới + lịch sử ván + bài học tích luỹ** |
-| `docs/AUTOPLAY.md` | Cách chạy auto-play, bản đồ toạ độ UI, chế độ dry-run, log |
+| `docs/AUTOPLAY.md` | (đã xoá — chế độ auto-play bị bỏ 2026-12-27; app chỉ còn quân sư) |
 | `docs/GOTCHA.md` | Bẫy/lỗi đã gặp, cách tránh |
 | `docs/ENVIRONMENT.md` | Máy, phiên bản, biến môi trường (KHÔNG bao giờ in giá trị key) |
 | `docs/OPENSKY.md` | Tóm tắt nghiên cứu repo Opensky (repo gốc đã xoá khỏi docs cho nhẹ) |
@@ -204,3 +205,12 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - **Fix auto-play khác:** `guardInput()` bỏ qua `win.isFocused()` ảo khi OS foreground là game TFT; `applyItemDetection()` chỉ đọc crop cột đồ khi `planning` (lỗi nghỉ 20s).
 - **Test:** 128/128 pass. App Electron main pid **24392** (bản mới nhất, restart sau commit). Lưu ý chat assistant dùng chung model deploy với app → đang chat nhiều có thể làm app chậm; để auto chạy một mình (ưu tiên OpenRouter) ổn định hơn.
 - **History:** #6–#10 là record test auto (trạng thái `playing`, do bấm thử khi chưa có game/chưa xong) — không tính rank; khi chơi ván mới thật → `node scripts/setup-match.mjs` rồi bấm **▶ Tự chơi (F10)** với game TFT foreground, tránh chat liên tục giữa chừng. Bàn giao chi tiết: `docs/EXPERIENCE.md` mục "Chốt phiên 2026-12-27".
+
+
+## Chốt 2026-12-27 tối — chuyển sang QUÂN SƯ THUẦN LOGIC (bỏ hẳn auto-play + Học chơi)
+
+- **Đã xoá khỏi code:** autoplay-plan/runner/autoplay.mjs, input-win.mjs, action-safety.mjs, learn-recorder/store/analysis.mjs, item-detect.mjs, game-layout.mjs, scripts analyze-learn/probe-input/focus-watcher; bỏ dependency koffi; bỏ hotkey F10/F4 và IPC autoplay/learn. App **không gửi chuột/phím, không đọc/log bàn phím/chuột**.
+- **Còn lại:** overlay quân sư với 2 nút chính **🎯 Phân tích (F8)** và **👁 Soi lobby (F9)**; thủ công F5 nạp tri thức, F6 trận mới, F7 ẩn/hiện. Ảnh chụp **thuần** lưu data/sessions/<trận>/*.jpg (10 ảnh/session).
+- **Tiết kiệm token:** chỉ gọi vision khi bấm F8/F9; ảnh trùng sha1 → cache kết quả; không tự soi lobby (F9 thủ công); không gọi narrative LLM; max_tokens vision = 800. KB/playbook local.
+- **Thời điểm chụp:** anh ViAn bấm F8 lúc planning/augment/carousel/sau roll (mốc quan trọng); F9 khi mở bàn đối thủ.
+- **Test:** npm test 53/53 pass; npm run check OK. App đã restart bản mới.

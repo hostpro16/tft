@@ -7,9 +7,6 @@ const els = {
   btnAnalyze: $("btnAnalyze"),
   btnScout: $("btnScout"),
   btnNew: $("btnNew"),
-  btnAuto: $("btnAuto"),
-  btnLearn: $("btnLearn"),
-  learnStatus: $("learnStatus"),
   btnHide: $("btnHide"),
   btnCollapse: $("btnCollapse"),
   btnCancelScout: $("btnCancelScout"),
@@ -20,7 +17,7 @@ const els = {
   report: $("report"),
   content: $("content"),
   modelLine: $("modelLine"),
-  autoStatus: $("autoStatus"),
+  statusLine: $("statusLine"),
 };
 
 let currentKb = null;
@@ -29,14 +26,12 @@ let lastNarrative = null;
 let scoutEntries = [];
 let scoutActive = false;
 let busyNow = false;
-let autoplayOn = false;
-let learnOn = false;
 let routeBase = null;
 let lastRoute = null;
-let actionsFile = null;
 let compactMode = false;
 let matchNumber = null;
 const matchPrefix = () => (matchNumber ? `Ván #${matchNumber} · ` : "");
+const idleStatusText = () => matchPrefix() + (busyNow ? "Đang xử lý…" : "Chụp ảnh khi anh cần gợi ý — bấm Phân tích (F8) hoặc Soi lobby (F9)");
 
 function setCompact(compact) {
   compactMode = !!compact;
@@ -67,8 +62,7 @@ function renderRoute(route, last) {
   }
   if (last) lastRoute = last;
   const r = routeBase || {};
-  const tail = actionsFile ? ` · log: ${actionsFile}` : "";
-  els.modelLine.title = "Ảnh chụp lưu tại data/sessions/<trận>/ (tối đa 10 ảnh). Hành động ghi tại data/sessions/<trận>/actions.jsonl" + tail;
+  els.modelLine.title = "Chỉ chụp ảnh khi anh bấm F8/F9. Ảnh lưu tại data/sessions/<trận>/ (tối đa 10 ảnh), không ghi bàn phím/chuột.";
   if (lastRoute?.provider && lastRoute?.model) {
     const label = lastRoute.provider === "openrouter" ? "OpenRouter" : "OpenCode (local)";
     const model = String(lastRoute.model).replace(/^openrouter\//, "");
@@ -248,7 +242,7 @@ function renderAdvice(advice, narrative, partial) {
     : "";
 
   els.content.innerHTML = `
-    ${partial ? `<div class="partial">${autoplayOn ? "▶ Auto-play đang chạy…" : "⏳ Đang xử lý…"}</div>` : ""}
+    ${partial ? `<div class="partial">⏳ Đang xử lý…</div>` : ""}
     <section class="card card-head">
       <div class="round-line">
         <span class="round-id">${esc(h.roundId || "?")}</span>
@@ -280,50 +274,30 @@ function hideProgress() {
 }
 
 function updateStopBtn() {
-  const show = busyNow || scoutActive || autoplayOn || learnOn;
+  const show = busyNow || scoutActive;
   els.btnCancelScout.classList.toggle("hidden", !show);
-  els.btnCancelScout.textContent = scoutActive ? "Dừng soi" : learnOn ? "Dừng học" : autoplayOn ? "Dừng Auto" : "Dừng";
+  els.btnCancelScout.textContent = scoutActive ? "Dừng soi" : "Dừng";
 }
 
-function renderLearn() {
-  if (els.btnLearn) {
-    const span = els.btnLearn.querySelector("span");
-    if (span) span.textContent = learnOn ? "⏹ Dừng học" : "🎓 Học chơi";
-    els.btnLearn.classList.toggle("btn-learn-on", learnOn);
-    els.btnLearn.title = learnOn ? "Đang học chơi — chỉ ghi lại, không bấm gì vào game. Bấm để dừng (F4)" : "Học anh chơi: ghi ảnh + toạ độ chuột/phím + trạng thái (F4 bật/tắt)";
-    els.btnLearn.disabled = busyNow && !learnOn;
-  }
-  if (els.learnStatus) {
-    const hasText = !!(els.learnStatus.textContent || "").trim();
-    els.learnStatus.classList.toggle("hidden", !learnOn && !hasText);
-  }
-  document.body.classList.toggle("mode-learn", learnOn);
-}
-
-function renderAuto() {
-  const span = els.btnAuto.querySelector("span");
-  if (span) span.textContent = autoplayOn ? "⏹ Dừng tự chơi" : "▶ Tự chơi";
-  els.btnAuto.classList.toggle("btn-auto-on", autoplayOn);
-  els.btnAuto.title = autoplayOn ? "Đang tự chơi — bấm để dừng khẩn cấp (F10)" : "Tự chơi: tự chụp, tự quyết, tự click (F10 để bật/tắt)";
-  if (els.autoStatus && !autoplayOn && !learnOn) els.autoStatus.textContent = matchPrefix() + (busyNow ? "Đang xử lý…" : "Chưa bật — chọn ▶ Tự chơi (F10) hoặc 🎓 Học chơi (F4)");
-  els.btnAnalyze.disabled = busyNow || autoplayOn || learnOn;
-  els.btnScout.disabled = busyNow || autoplayOn || learnOn;
-  els.btnNew.disabled = busyNow || learnOn;
-  els.btnSync.disabled = busyNow || learnOn;
-  renderLearn();
+function renderButtons() {
+  if (els.statusLine) els.statusLine.textContent = idleStatusText();
+  els.btnAnalyze.disabled = busyNow || scoutActive;
+  els.btnScout.disabled = busyNow || scoutActive;
+  els.btnNew.disabled = busyNow || scoutActive;
+  els.btnSync.disabled = busyNow || scoutActive;
   updateStopBtn();
 }
 
 function setBusy(b) {
   busyNow = b;
-  renderAuto();
+  renderButtons();
 }
 
 function showNotice(text) {
   showProgress(text);
   clearTimeout(showNotice._t);
   showNotice._t = setTimeout(() => {
-    if (!els.progressText.textContent.startsWith("👁") && !autoplayOn) hideProgress();
+    if (!els.progressText.textContent.startsWith("👁")) hideProgress();
   }, 5000);
 }
 
@@ -355,7 +329,7 @@ function onEvent(p) {
       break;
     case "idle":
       setBusy(false);
-      if (!scoutActive && !autoplayOn) hideProgress();
+      if (!scoutActive) hideProgress();
       break;
     case "sync-report":
       setReady(p.kbInfo);
@@ -363,7 +337,7 @@ function onEvent(p) {
       renderReport(p.report, p.kbInfo);
       break;
     case "advice":
-      if (!p.partial && !autoplayOn) hideProgress();
+      if (!p.partial) hideProgress();
       renderAdvice(p.advice, p.narrative, p.partial);
       break;
     case "notice":
@@ -374,49 +348,14 @@ function onEvent(p) {
       break;
     case "match":
       matchNumber = p.matchNumber || null;
-      if (els.autoStatus) els.autoStatus.textContent = `${matchPrefix()}${autoplayOn ? "Đang tự chơi — em tự chụp, tự quyết, tự click" : "Chưa bật — vào trận rồi bấm Auto-play hoặc F10"}`;
-      break;
-    case "autoplay":
-      autoplayOn = !!p.active;
-      if (p.matchNumber) matchNumber = p.matchNumber;
-      setCompact(autoplayOn);
-      if (p.actionsFile) actionsFile = p.actionsFile;
-      renderAuto();
-      renderRoute();
-      if (els.autoStatus) els.autoStatus.textContent = matchPrefix() + (autoplayOn ? "Đang tự chơi — em tự chụp, tự quyết, tự click" : "Đã dừng — bấm Auto-play hoặc F10 để chạy tiếp");
-      if (autoplayOn) showProgress("▶ Auto-play đang bật — em tự chụp, tự quyết, tự click…");
-      else if (!busyNow) hideProgress();
-      break;
-    case "autoplay-step":
-      if (els.autoStatus) els.autoStatus.textContent = "Đang tự chơi — em tự chụp, tự quyết, tự click";
-      showProgress(p.text);
-      break;
-    case "learn": {
-      learnOn = !!p.active;
-      if (p.matchNumber) matchNumber = p.matchNumber;
-      if (els.autoStatus) els.autoStatus.textContent = matchPrefix() + (learnOn ? "Đang học chơi — em chỉ ghi lại (ảnh + chuột/phím + trạng thái), không bấm gì vào game" : "Đã dừng học chơi");
-      if (els.learnStatus) {
-        if (learnOn) els.learnStatus.textContent = "🎓 Đang ghi: " + (p.shots || 0) + " ảnh · " + (p.inputs || 0) + " thao tác · " + (p.snapshots || 0) + " snapshot";
-        else if (p.summary) els.learnStatus.textContent = "🎓 Đã lưu " + (p.summary.inputs || 0) + " thao tác · " + (p.summary.shots || 0) + " ảnh · " + (p.summary.snapshots || 0) + " snapshot";
-        else els.learnStatus.textContent = "";
-      }
-      renderAuto();
-      if (learnOn) showProgress("🎓 Đang học chơi — em chỉ ghi lại, không bấm gì vào game…");
-      else if (!busyNow && !autoplayOn) hideProgress();
-      break;
-    }
-    case "learn-step":
-      if (els.learnStatus) { els.learnStatus.textContent = p.text || "🎓 Đang học…"; renderLearn(); }
-      break;
-    case "autoplay-end":
-      showNotice("⏹ Auto-play dừng: " + (p.reason || "xong"));
+      if (els.statusLine) els.statusLine.textContent = idleStatusText();
       break;
     case "scout-start":
       scoutActive = true;
       scoutEntries = [];
       els.scoutList.innerHTML = "";
       els.scoutBanner.classList.remove("hidden");
-      updateStopBtn();
+      renderButtons();
       break;
     case "scout-found":
       scoutEntries.push(p.entry);
@@ -426,7 +365,7 @@ function onEvent(p) {
       break;
     case "scout-end":
       scoutActive = false;
-      updateStopBtn();
+      renderButtons();
       setTimeout(() => els.scoutBanner.classList.add("hidden"), 1200);
       break;
     case "new-game":
@@ -436,8 +375,8 @@ function onEvent(p) {
       scoutEntries = [];
       els.report.classList.add("hidden");
       matchNumber = p.matchNumber || p.kbInfo?.history?.matchNumber || null;
-      if (els.autoStatus) els.autoStatus.textContent = matchPrefix() + "Chưa bật — vào trận rồi bấm Auto-play hoặc F10";
-      els.content.innerHTML = `<div class="empty"><div class="empty-title">Trận mới sẵn sàng nè anh 🎮</div><div class="steps">Vào trận rồi bấm <b>▶ Auto-play</b> (<b>F10</b>) để em tự chơi.</div></div>`;
+      renderButtons();
+      els.content.innerHTML = `<div class="empty"><div class="empty-title">Trận mới sẵn sàng nè anh 🎮</div><div class="steps">Vào trận, tới thời điểm quan trọng thì bấm <b>🎯 Phân tích</b> (<b>F8</b>) — em chụp ảnh và gợi ý.</div></div>`;
       break;
     default:
       break;
@@ -451,39 +390,11 @@ els.btnNew.addEventListener("click", () => window.tft.newGame());
 els.btnHide.addEventListener("click", () => window.tft.hide());
 els.btnCollapse?.addEventListener("click", () => setCompact(!compactMode));
 els.btnCancelScout.addEventListener("click", () => window.tft.cancel?.() ?? window.tft.cancelScout?.());
-els.btnAuto.addEventListener("click", async () => {
-  try {
-    if (autoplayOn) {
-      await window.tft.autoplayStop();
-    } else {
-      if (learnOn) { learnOn = false; await window.tft.learnStop(); }
-      const r = await window.tft.autoplayStart();
-      if (r && r.ok === false) showError(r.error || "Không bật được Tự chơi", "autoplayStart → IPC");
-    }
-  } catch (e) {
-    showError(String(e?.message || e), "nút Tự chơi → IPC");
-  }
-});
-if (els.btnLearn) els.btnLearn.addEventListener("click", async () => {
-  try {
-    if (learnOn) {
-      await window.tft.learnStop();
-    } else {
-      if (autoplayOn) { autoplayOn = false; await window.tft.autoplayStop(); }
-      const r = await window.tft.learnStart();
-      if (r && r.ok === false) showError(r.error || "Không bật được Học chơi", "learnStart → IPC");
-    }
-  } catch (e) {
-    showError(String(e?.message || e), "nút Học chơi → IPC");
-  }
-});
 
 window.tft.onEvent(onEvent);
 window.tft.getState().then((s) => {
   if (s?.kbInfo) setReady(s.kbInfo);
   renderRouteFromState(s?.route, s?.model);
-  if (s?.autoplay) { autoplayOn = true; renderAuto(); }
-  if (s?.learn?.active || s?.mode === "learn") { learnOn = true; renderAuto(); }
-  if (s?.actionsFile) actionsFile = s.actionsFile;
   if (s?.lastSyncReport) renderReport(s.lastSyncReport, s.kbInfo);
+  renderButtons();
 });

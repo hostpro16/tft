@@ -39,4 +39,4 @@ if (lessons.length) {
 }
 if (note) console.log(`   Ghi chú setup: ${note}`);
 console.log(`\n✅ Sẵn sàng. File: ${path.join(HISTORY_DIR, "INDEX.md")} · ${HISTORY_DIR}\\LESSONS.md`);
-console.log("👉 Anh vào trận, chờ tới màn planning (có shop + vàng + vòng 1-2) rồi bấm ▶ Auto-play / F10. App đang mở tự nhận ván mới, không cần restart.");
+console.log("👉 Anh vào trận, tới thời điểm quan trọng (planning có shop + vàng, augment, carousel…) rồi bấm 🎯 Phân tích / F8. App đang mở tự nhận ván mới, không cần restart.");
