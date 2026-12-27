@@ -35,16 +35,20 @@
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `TFT_VISION_MODEL` | `opencode/deepseek-v4.1-flash-free` | model OpenCode đọc ảnh/viết lời khuyên |
+| `TFT_VISION_MODEL` | `deploy/deepseek-v4.1-flash-1214` | model OpenCode CLI đọc ảnh/viết lời khuyên (fallback) |
 | `TFT_OPENCODE_BIN` | `%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe` | đường dẫn binary opencode |
 | `TFT_USE_NARRATIVE` | `1` | `0` = tắt bước OpenCode viết lời khuyên (chỉ hiện engine) |
 | `TFT_SCOUT_WATCH_MS` | `24000` | thời gian tối đa tự soi lobby |
 | `TFT_SCOUT_INTERVAL_MS` | `2600` | khoảng cách giữa các lần chụp khi tự soi |
 | `TFT_SCOUT_MAX_PARSES` | `5` | số lần gọi OpenCode tối đa khi tự soi |
-| `TFT_VISION_MODELS` | `deploy/deepseek-v4.1-flash-1214,opencode/muse-ember-1.1-free,…` | danh sách model OpenCode CLI (chỉ dùng khi OpenRouter không khả dụng) |
-| `TFT_OPENROUTER_MODELS` | `google/gemini-3.1-flash-lite,google/gemini-3.5-flash-lite` | model OpenRouter fallback (dùng `OPENROUTER_API_KEY` có sẵn trong máy) |
-| `TFT_PARSE_TIMEOUT_MS` | `25000` | timeout mỗi model OpenCode khi đọc ảnh |
-| `TFT_NARRATIVE_TIMEOUT_MS` | `20000` | timeout mỗi model OpenCode khi viết lời khuyên |
+| `TFT_VISION_MODELS` | `deploy/deepseek-v4.1-flash-1214` | danh sách model OpenCode CLI (fallback khi OpenRouter không khả dụng) |
+| `TFT_OPENROUTER_MODELS` | `deepseek/deepseek-v4.1-flash-1214,google/gemini-3.1-flash-lite` | model OpenRouter ưu tiên (dùng `OPENROUTER_API_KEY` + credit) |
+| `TFT_OPENROUTER_TIMEOUT_MS` | `25000` | timeout mỗi model OpenRouter |
+| `TFT_OPENROUTER_REASONING` | (trống → tắt reasoning) | `1` = bật reasoning OpenRouter (không khuyến nghị: dễ tốn max_tokens, trả rỗng) |
+| `TFT_PARSE_TIMEOUT_MS` | `45000` | timeout mỗi model OpenCode khi đọc ảnh |
+| `TFT_NARRATIVE_TIMEOUT_MS` | `25000` | timeout mỗi model OpenCode khi viết lời khuyên |
+| `TFT_MODEL_TIMEOUT_COOLDOWN_MS` | `20000` | thời gian nghỉ model OpenCode sau timeout (mọi model cooldown vẫn thử lại model chính) |
+| `TFT_MODEL_QUOTA_COOLDOWN_MS` | `600000` | thời gian nghỉ model OpenCode sau 429/quota |
 | `TFT_LOG_DIR` | `data/logs` | thư mục log (`app.log`) |
 | `TFT_AUTOPLAY_DRY` | (trống) | `1` = auto-play chỉ log `DRY-RUN click` + toạ độ, **không** gửi chuột/phím thật |
 | `TFT_MEDIA_MAX_FILES` | `300` | Tổng số ảnh tối đa trong `data/sessions/**` (GC tự xoá ảnh cũ nhất) |

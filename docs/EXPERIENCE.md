@@ -195,3 +195,18 @@ node scripts/history.mjs note "nội dung" --match <id> --number 2 --kind user-f
 - **Chi phí/ảnh (số thật):** Học chơi Ván #4 ~730 ảnh tạo ra (giữ 301 ảnh/51.6 MB), 534 lượt AI, 714k token, ~$0.043; Tự chơi Ván #2: 73 ảnh, 144k token, ~$0.057 (chi tiết `docs/ENVIRONMENT.md`).
 - **Mai làm gì:** khi anh ViAn vào trận mới → `node scripts/setup-match.mjs` (Ván #5) → bấm **🎓 Học chơi (F4)** → em canh log `learn()` (`docs/DEBUG.md` §3c) → hết trận anh báo hạng → `node scripts/history.mjs result <sessionId> <hạng>` → `node scripts/analyze-learn.mjs <sessionId>` → đọc `analysis.md` + ảnh → ghi lessons + cập nhật playbook (top 4+).
 - **App hiện tại:** Electron pid **26824** (bản mới nhất, F4/F10 OK). Không có marker `data/next-match.json`; ván kế tiếp = **Ván #5**.
+
+## Chốt phiên 2026-12-27 (Học chơi Ván #5 + sửa auto-play)
+
+- **Ván #5 (Học chơi, anh ViAn chơi tay): HẠNG 6** (~29 phút, loại ~5-4). Session `g1798399136949` đã `finished`; chi tiết `docs/OBSERVED-PLAY.md` mục Ván #5 + `data/history/g1798399136949/learn/analysis.md`. Encounter **Janna – Cheaper Levels** (giảm 2 XP/cấp). Bài học lớn: **3-way contest** Cổ Điển/Jhin (mình + morzen + VIT SETBUKO) → không dốc vàng đuổi 4-cost; không lên 8 khi chỉ có ~40 vàng; ghép đồ sớm; khi ≥2 nhà khác cùng hướng thì bỏ kế hoạch 2★ 4-cost, pivot sang comp ít tranh dùng chung đồ AD (Trickshot Draven/Kai'Sa, Juggernaut Ashe, Gu Feng Xayah) hoặc chốt Mel/Vladimir. **Đã ghi 11 bài học** vào `data/history/LESSONS.md` (tổng 39).
+- **Encounter đã ghi docs:** Janna Cheaper Levels + **Teemo Reroll Subscription** (Ván #6: đầu mỗi stage nhận reroll miễn phí = Stage+2, dồn stage sau) ở `docs/TIMELINE.md` mục 5 + `docs/DATA.md` mục 5b.
+- **Ván #6–#10 (test auto-play, chưa chốt kết quả):** gặp nhiều lỗi hạ tầng, đã fix hết:
+  1. `win.isFocused()` ảo → guard báo `overlay đang có focus` sai dù TFT foreground → `guardInput()` chỉ tin OS foreground.
+  2. OpenRouter hết credit 402 → circuit breaker (nạp credit xong đã **khôi phục OpenRouter ưu tiên**, model `deepseek/deepseek-v4.1-flash-1214` ~1.45s/$0.0002/lượt, fallback `google/gemini-3.1-flash-lite`; OpenCode CLI `deploy/deepseek-v4.1-flash-1214` fallback cuối).
+  3. Prompt parse 3.4k ký tự làm model chậm/timeout → rút còn **992 ký tự**; OpenRouter timeout 25s, OpenCode parse timeout 45s.
+  4. `applyItemDetection` gọi crop cột đồ mọi màn → chỉ đọc khi `planning`, lỗi nghỉ 20s.
+  5. Tất cả model cooldown → `candidateModels()` luôn thử lại model chính; timeout cooldown 20s; `opencode/*-free` 429 quota global.
+  6. Lưu ý: chat của em (assistant) dùng chung model deploy với app → khi đang chat nhiều app có thể chậm; để auto chạy một mình (ưu tiên OpenRouter) ổn định hơn.
+- **Test:** 128/128 pass; `docs/GOTCHA.md` mục "Auto-play — các bẫy Ván #6–#10"; `docs/DEBUG.md` mục 4b. Git: `origin/main`, commit mới nhất sau khi push.
+- **App:** Electron main pid **24392** (bản mới nhất, có OpenRouter ưu tiên). History hiện có các record test auto #6–#10 trạng thái `playing` (do bấm thử khi chưa có game/chưa xong) — không phải ván tính rank; khi anh ViAn muốn chơi ván thật → `node scripts/setup-match.mjs` để tạo marker ván mới rồi mở game, bấm **▶ Tự chơi / F10** (nhớ để TFT foreground, không chat liên tục khi đang auto).
+- **TODO còn mở:** auto-sell bench đầy; board 28 hex; KB thiếu Corki/Darius/Riven/Tahm Kench/Caitlyn; vision noise (comp/board/2★); carousel ưu tiên mảnh ghép theo build; màn chọn vật phẩm sau khi mở rương; giảm token/skip vision khi combat.

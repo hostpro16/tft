@@ -10,7 +10,7 @@ Tool **auto-play + quân sư** cho Teamfight Tactics (Set 19) trên Windows: t�
 - **Dừng khẩn cấp 1 bước:** F10 lần nữa hoặc nút ⏹ Dừng Auto / Dừng.
 - **Overlay nhỏ gọn:** mặc định 340px, tự thu còn ~300×126px khi auto-play; nút ▾ mở rộng xem lời khuyên; nút ẩn F7.
 - **Kho tri thức MetaTFT** tự đồng bộ: Set 19, patch mới nhất, filter Ranked · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational.
-- **AI đọc ảnh:** OpenRouter (`google/gemini-3.1-flash-lite`, ưu tiên) hoặc OpenCode CLI local; fallback lẫn nhau qua cooldown model.
+- **AI đọc ảnh:** OpenRouter (`deepseek/deepseek-v4.1-flash-1214`, ưu tiên; fallback `google/gemini-3.1-flash-lite`) hoặc OpenCode CLI local (`deploy/deepseek-v4.1-flash-1214`) khi OpenRouter hết credit/lỗi; fallback lẫn nhau qua cooldown model.
 - **Log & debug cực chi tiết:** `data/logs/app.log`, `data/sessions/<trận>/actions.jsonl`, ảnh `auto-*.jpg`.
 - **Lịch sử ván + bài học tích luỹ:** mỗi ván (#1, #2…) có `match.json`, `events.jsonl`, `INDEX.md`, `LESSONS.md`; setup ván mới bằng 1 lệnh.
 - **Chống đầy ảnh vô hạn:** media GC tự xoá ảnh cũ (mặc định 300 ảnh / 200MB / 7 ngày).
@@ -20,7 +20,7 @@ Tool **auto-play + quân sư** cho Teamfight Tactics (Set 19) trên Windows: t�
 
 - Windows 10/11, Node.js **24+**, Electron 45 (devDependency).
 - Game TFT để **Borderless / Windowed** (overlay + toạ độ click chuẩn hoá trên màn hình chính; bảng toạ độ canh cho 2560×1440 — đổi được qua `data/layout.json`).
-- Tuỳ chọn: biến môi trường `OPENROUTER_API_KEY` cho đường vision nhanh; không có vẫn chạy qua OpenCode CLI local.
+- Biến môi trường `OPENROUTER_API_KEY` (cần credit) cho đường vision nhanh nhất (~1.5s/lượt); nếu hết credit/lỗi mạng app tự fallback sang OpenCode CLI local (`deploy/deepseek-v4.1-flash-1214`).
 
 ## Cài đặt & chạy
 

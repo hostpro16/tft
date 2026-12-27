@@ -8,7 +8,7 @@
 | # | Chỗ cần quyết định | Mặc định em đang làm | Ảnh hưởng |
 |---|---|---|---|
 | A1 | ⚠️ Nền tảng & hiển thị | **Electron overlay** nổi trên game (Windows), khung ~470px bên phải | Muốn cửa sổ trình duyệt / terminal thì báo |
-| A2 | ⚠️ **Nguồn suy nghĩ** | OpenCode CLI (model `deploy/*` + `opencode/*-free`) là não chính; khi OpenCode lỗi/quota thì fallback OpenRouter `google/gemini-3.1-flash-lite` (~1.5s/lượt) bằng `OPENROUTER_API_KEY` có sẵn trong máy (không cần anh tạo key). Đổi model: `TFT_VISION_MODELS`, `TFT_OPENROUTER_MODELS` | Anh muốn bắt buộc chỉ OpenCode (chờ quota free reset) hay dùng fallback OpenRouter cho nhanh? Mặc định: fallback bật |
+| A2 | ✅ **Nguồn suy nghĩ** (chốt 2026-12-27) | **OpenRouter ưu tiên** (`deepseek/deepseek-v4.1-flash-1214` ~1.5s/lượt, fallback `google/gemini-3.1-flash-lite`) dùng `OPENROUTER_API_KEY` + credit anh ViAn đã nạp; khi OpenRouter lỗi/hết credit → fallback OpenCode CLI `deploy/deepseek-v4.1-flash-1214`. Đổi model: `TFT_OPENROUTER_MODELS`, `TFT_VISION_MODELS` | Anh ViAn đã chốt dùng OpenRouter + nạp credit (27/12) |
 | A3 | ⚠️ Hotkey | `F5` nạp tri thức · `F8` phân tích · `F9` soi lobby · `F6` trận mới · `F7` ẩn/hiện | Có trùng phím anh hay bấm không? |
 | A4 | ⚠️ Tên tướng/augment hiển thị | **Tiếng Anh** như MetaTFT; lời khuyên tiếng Việt | Client tiếng Việt có thể ghi tên khác |
 | A5 | ⚠️ **Tự soi lobby** | App tự chụp định kỳ (~2.6s/lần, tối đa 5 lần/24s) khi anh **tự bấm qua bàn đối thủ**; app không tự click vào game | Anh có muốn app tự click avatar đối thủ (inject input — rủi ro ToS/ban)? Mặc định: **KHÔNG** |
@@ -67,6 +67,7 @@
 - ✅ **OpenRouter mặc định: `deepseek/deepseek-v4.1-flash-1214`**, fallback `google/gemini-3.1-flash-lite`. Lý do: rẻ hơn (~$0.0003/lần), đọc cột đồ tiếng Việt tốt (test ảnh thật: đủ 9 món, lv/vàng/máu/board/bench đúng), ~1.5–4.6s.
 - ✅ **Tắt reasoning khi gọi OpenRouter** (`reasoning: { enabled: false }` trong `openrouter.mjs`, env `TFT_OPENROUTER_REASONING=1` để bật lại) — vì model reasoning tiêu hết `max_tokens` vào phần suy nghĩ ẩn → `content` rỗng. Đã test cả deepseek lẫn gemini đều nhận tham số này (200 OK).
 - ⚠️ OpenCode CLI free/deploy hiện không ổn định (timeout 30s / 429 free limit) → chỉ là fallback; `GEMINI_API_KEY` cũ 403. OpenRouter key vẫn gọi được paid model (test 200).
+- ✅ **2026-12-27:** anh ViAn nạp credit OpenRouter → khôi phục OpenRouter làm đường chính (thử bỏ hẳn rồi quay lại theo yêu cầu). Test ảnh 3-5: `deepseek/deepseek-v4.1-flash-1214` **1.45s · $0.00020148/lượt** · parse đúng round/level/gold/hp/shop/board. Prompt parse rút còn **992 ký tự** (prompt ~3.4k làm model chậm/timeout >25s). Circuit breaker 402 nghỉ **60s** rồi tự thử lại. OpenCode CLI deploy timeout 45s, timeout cooldown 20s, mọi model cooldown vẫn thử lại model chính.
 
 
 ## F. Chốt đội hình sớm + triển khai sớm (2026-12-25)

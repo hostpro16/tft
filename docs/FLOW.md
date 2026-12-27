@@ -132,7 +132,7 @@ Sau engine, gửi FACTS gọn JSON (round, actions, candidates, augment picks, f
 6. **Lobby**: đã soi ai → comp gì; comp đang bị tranh; comp cửa mở; ghi chú.
 7. **Cảnh báo**: tên lạ, KB cũ, thiếu lobby, ảnh không phải TFT…
 8. **Auto-play**: nút ▶ Auto-play / ⏹ Dừng Auto (`F10`), nút **Dừng** luôn hiện khi đang chạy; bước gần nhất hiện ở thanh progress (vd `Auto #3: 2-1 · planning: mua Briar`).
-9. **Nơi nhận ảnh** (cuối overlay): `📤 Gửi ảnh tới: OpenRouter · google/…` hoặc `OpenCode (local) · …`, đổi theo provider/model vừa trả lời; tooltip ghi đường dẫn log hành động.
+9. **Nơi nhận ảnh** (cuối overlay): `📤 Gửi ảnh tới: OpenRouter · deepseek/deepseek-v4.1-flash-1214` (ưu tiên) hoặc `OpenCode (local) · deploy/deepseek-v4.1-flash-1214` (fallback khi OpenRouter hết credit/lỗi), đổi theo provider/model vừa trả lời; tooltip ghi đường dẫn log hành động.
 
 ## 7. Nguyên tắc an toàn (cập nhật 2026-12-25 — đổi hướng auto-play)
 
@@ -140,7 +140,7 @@ Sau engine, gửi FACTS gọn JSON (round, actions, candidates, augment picks, f
 - **Chế độ auto-play (F10 / nút ▶ Auto-play):** được phép gửi chuột/phím vào game qua `src/input-win.mjs` (koffi FFI + user32.dll) để tự chơi một ván — anh ViAn đã xác nhận chấp nhận rủi ro ToS/ban. Vẫn **không đọc bộ nhớ game, không sửa file game**.
 - Input chỉ gửi khi: `autoplayActive`, foreground title khớp `TFT_WINDOW_RE` (không phải overlay "TFT Quân Sư"), overlay không focus, toạ độ hợp lệ trong màn hình (`src/action-safety.mjs` — AUTO-1).
 - Dừng khẩn cấp: **F10** lần nữa, nút **⏹ Dừng Auto**, nút **Dừng**, hoặc `cancelRun()` → huỷ `AbortController` của request AI đang chạy, tăng `epoch` (kết quả về muộn bị bỏ), không gửi thêm input (AUTO-2).
-- Ảnh gửi cho OpenCode local hoặc OpenRouter (fallback) — overlay luôn hiện dòng **"📤 Gửi ảnh tới: …"** theo provider/model vừa trả lời. Ảnh lưu cục bộ `data/sessions/<trận>/auto-*.jpg` (10 ảnh mới nhất).
+- Ảnh gửi cho OpenRouter (ưu tiên khi có credit) hoặc OpenCode local (fallback) — overlay luôn hiện dòng **"📤 Gửi ảnh tới: …"** theo provider/model vừa trả lời. Ảnh lưu cục bộ `data/sessions/<trận>/auto-*.jpg` (10 ảnh mới nhất).
 - Không bao giờ log API key (tool không cần key của anh).
 
 ## 8. Auto-play một ván (F10 / nút ▶ Auto-play)

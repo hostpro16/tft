@@ -182,3 +182,17 @@ Triệu chứng → nguyên nhân → đã vá:
   4. `shots/` có file `shot-*.jpg` mới mỗi ~6s?
   5. `snapshots.jsonl` có dòng mới mỗi 5s (planning) / 8s (combat)? Nếu không: kiểm tra OpenRouter + `TFT_LEARN_VISION`.
   6. Hết trận: tự dừng khi `state.gameEnded` hoặc screenType=other 6 lần; nếu không, bấm F4/Dừng rồi ghi result.
+
+## 4b. Auto-play đứng yên / lỗi liên tiếp (bài học Ván #6–#10, 2026-12-27)
+
+Thứ tự kiểm tra khi auto "xoay mãi" hoặc đứng yên:
+1. **`game chua ? foreground - t?m ch?`** → cửa sổ TFT không foreground (anh đang gõ chat/bấm overlay). Click giữa màn game TFT; không tính lỗi. Đừng click overlay nhỏ góc trên phải.
+2. **`overlay đang có focus` dù foreground là TFT** → bug `win.isFocused()` ảo với overlay always-on-top; đã fix trong `guardInput()` (chỉ tin foreground thật). Nếu vẫn thấy lỗi này ở bản cũ → restart app bản mới.
+3. **`parseScreen` timeout / `readItemColumn` timeout** → xem `openrouterChat` ngay trước đó:
+   - `OpenRouter answered in ~1.5s` = đường chính OK (cần `OPENROUTER_API_KEY` + credit).
+   - `402 requires more credits` = hết credit → circuit breaker nghỉ 60s (`openrouter.mjs`), fallback OpenCode CLI `deploy/deepseek-v4.1-flash-1214` timeout 45s. Prompt parse phải ~992 ký tự (`src/prompts.mjs`); prompt dài ~3.4k làm model chậm/timeout >25s.
+   - `429 Free usage limit reached` = quota `opencode/*-free` cạn (global) → chỉ còn model chính; cooldown 600s.
+   - `timeout` deploy + mọi model cooldown → `candidateModels()` vẫn thử lại model chính (fix), timeout cooldown 20s.
+4. **Auto chỉ `wait`/đi orb, không mua/place** → vision đọc nhầm `planning` thành `combat`; prompt đã thêm luật (planning = shop+timer+quân đứng chờ, kể cả PvE 1-x). Đối chiếu ảnh `auto-*.jpg` để xác nhận màn thật.
+5. **Chat của em (assistant) dùng chung model chính với app** → mỗi lần anh nhắn tin/em gọi tool liên tục, call của app có thể xếp hàng và timeout. Khi để auto chạy một mình (ưu tiên OpenRouter ~1.5s) sẽ ổn định hơn nhiều.
+6. **`maxMs` / `otherStreak` / `failedStreak`** → auto tự dừng (45 phút, 5 lần màn other, 4 hành động vô hiệu). Đọc dòng `STOP:`/`DỪNG auto` trong log.

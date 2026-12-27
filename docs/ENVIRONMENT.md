@@ -15,11 +15,12 @@ Cập nhật lần đầu: 2026-12-25.
 | Electron | devDependency `^45.8.2` (cài trong `node_modules`) |
 | koffi | dependency `^3.5.1` (FFI gọi `user32.dll` cho auto-play: click/key/focus) |
 
-## Nguồn suy nghĩ: OpenCode CLI local (+ OpenRouter fallback)
+## Nguồn suy nghĩ: OpenRouter (ưu tiên khi có credit) → OpenCode CLI local (fallback)
 
 - `opencode v2.6.7` (binary: `C:\Users\hostp\AppData\Roaming\npm\node_modules\@opencode\cli\bin\opencode.exe`).
 - Tool gọi `opencode run --format json --model <model> --file <jpg> "<prompt>"` (`src/opencode.mjs`).
-- Thực tế đo 25/12/2026: model free OpenCode hay bị `429 Free usage limit reached`; `deploy/deepseek-v4.1-flash-1214` (chính em) lúc nhanh (~6s) lúc treo >25s. Vì vậy khi có `OPENROUTER_API_KEY` (biến **Machine-level**, SET sẵn trên máy) tool gọi thẳng OpenRouter `google/gemini-3.1-flash-lite` (~1.2–1.6s, ~$0.0005/lượt) làm đường chính; OpenCode CLI models là fallback (cooldown model lỗi). Không cần anh ViAn tự tạo key nào.
+- **Cập nhật 2026-12-27:** anh ViAn đã **nạp credit OpenRouter** → đường chính là OpenRouter direct (`src/openrouter.mjs`, `deepseek/deepseek-v4.1-flash-1214`, tắt reasoning), fallback `google/gemini-3.1-flash-lite`; nếu OpenRouter lỗi/hết credit thì fallback cuối là OpenCode CLI `deploy/deepseek-v4.1-flash-1214` (timeout 45s). Đo thực tế ảnh 1280×700 màn 3-5: **1.45s · 1064 token · ~$0.0002/lượt**, đọc đúng round/level/gold/hp/shop/board.
+- OpenCode free models (`opencode/*-free`) hay `429 Free usage limit reached` (quota global) → chỉ còn `deploy/deepseek-v4.1-flash-1214`; prompt parse phải ngắn (~992 ký tự) vì prompt dài ~3.4k làm model chậm/timeout >25s.
 - Provider `google/*` (Gemini) trong OpenCode trả 403 `Permission denied on the service` → không dùng.
 
 ## Biến môi trường (chỉ trạng thái — KHÔNG BAO GIỜ in giá trị)
@@ -29,7 +30,7 @@ Kiểm tra ngày 2026-12-25 (các biến này là của harness, **tool không d
 | Biến | Trạng thái | Ghi chú |
 |---|---|---|
 | `GEMINI_API_KEY` | SET (39 ký tự) | Gọi Google trả 403 → không dùng |
-| `OPENROUTER_API_KEY` | SET (73 ký tự) | **Đang dùng** cho đường vision OpenRouter (`google/gemini-3.1-flash-lite`, ưu tiên; fallback OpenCode CLI). Không bao giờ in giá trị key |
+| `OPENROUTER_API_KEY` | SET (73 ký tự) | **Đang dùng** cho đường vision OpenRouter (`deepseek/deepseek-v4.1-flash-1214` ưu tiên, fallback `google/gemini-3.1-flash-lite`; hết credit thì fallback OpenCode CLI). Không bao giờ in giá trị key |
 | `DEEPSEEK_API_KEY` | SET (35 ký tự) | Không dùng |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | EMPTY | — |
 
@@ -42,7 +43,7 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `TFT_VISION_MODEL` | `opencode/deepseek-v4.1-flash-free` | model OpenCode đọc ảnh/viết lời khuyên |
+| `TFT_VISION_MODEL` | `deploy/deepseek-v4.1-flash-1214` | model OpenCode đọc ảnh/viết lời khuyên (fallback khi OpenRouter lỗi) |
 | `TFT_OPENCODE_BIN` | tự tìm `%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe` | binary opencode |
 | `TFT_USE_NARRATIVE` | `1` | `0` = tắt OpenCode viết lời khuyên |
 | `TFT_KB_DIR` | `data/kb` | thư mục kho tri thức |
@@ -56,11 +57,12 @@ Quy tắc bảo mật (theo `CLAUDE.md` của anh ViAn):
 - Đã smoke test: `node scripts/smoke-electron.mjs` → exit 0, log `[smoke] renderer loaded; kb=19.2b`.
 
 
-## Vision OpenRouter mặc định (20:10)
+## Vision OpenRouter mặc định (cập nhật 2026-12-27)
 
-- Model: `deepseek/deepseek-v4.1-flash-1214` (fallback `google/gemini-3.1-flash-lite`), tắt reasoning mặc định (`TFT_OPENROUTER_REASONING=1` để bật lại).
-- Chi phí đo được: ~$0.00028/lần đọc ảnh; ~1.5–4.6s/lần.
-- OpenCode CLI (`deploy/deepseek-v4.1-flash-1214` timeout 30s; `opencode/*-free` 429) và `GEMINI_API_KEY` (403) hiện không dùng được — chỉ còn OpenRouter.
+- Model ưu tiên: **`deepseek/deepseek-v4.1-flash-1214`**, fallback **`google/gemini-3.1-flash-lite`**, tắt reasoning mặc định (`TFT_OPENROUTER_REASONING=1` để bật lại).
+- Test 27/12/2026 sau khi nạp credit: ảnh 3-5 (1280×700, prompt 992 ký tự) → **1.45s**, prompt 859 + completion 205 token, **$0.00020148/lượt**, đọc đúng `planning · 3-5 · lvl6 · 91 vàng · 30 máu · timeLeft 11 · shop Taric/Olaf/Swain/Gnar/Taric · board Lulu/Seraphine/Seraphine/Jhin`.
+- Chi phí đo được trước đó: ~$0.00028/lần; ~1.5–4.6s/lần.
+- Hết credit (402): circuit breaker nghỉ **60s** (`OPENROUTER_BLOCK_MS` trong `openrouter.mjs`) rồi tự thử lại; không spam 2 model mỗi lượt. Fallback cuối: OpenCode CLI `deploy/deepseek-v4.1-flash-1214` (timeout 45s). `opencode/*-free` đang 429 quota global; `GEMINI_API_KEY` 403.
 
 ## Env chế độ Học chơi + playbook (2026-12-25)
 
