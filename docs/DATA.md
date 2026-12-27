@@ -88,6 +88,7 @@ Trích từ code web (`main-C7guarc1.js`): comp bị coi là situational (ẩn m
 - `comp_details.early_options[level][].unit_list` nối bằng `&`.
 - `cluster.name = [{name, type:'trait'|'unit', score}]` → sync lưu `carryIds` (unit) + `mainTraitIds` (trait) để chọn carry.
 - `tables.stages` Set 19: 1-1 encounter, 1-2..1-4 intro (PvE); từ 2-x: x-1..x-3 combat (trừ 2-1/3-2/4-2 augment), x-4 carousel, x-5..x-6 combat, x-7 PvE; 8-7 vẫn boss.
+- **Set 19 Opening Encounters (đầu trận, banner ở 1-1) KHÔNG có trong KB MetaTFT** — 1 encounter random mỗi ván, ảnh hưởng luật cả lobby. Danh sách tham khảo: tftraits.com/encounters, mobalytics.gg/tft/encounters. Đáng nhớ nhất: **Janna – Cheaper Levels**: "Janna giảm chi phí của mỗi cấp độ đi 2 XP." → mỗi cấp giảm 2 XP, sàn 2 XP (2→3=2, 3→4=4, 4→5=8, 5→6=18, 6→7=34, 7→8=58, 8→9=66, 9→10=66; chuẩn 2/6/10/20/36/60/68/68 → tiết kiệm ~14 vàng tới lvl 9). Đã xác nhận thực tế Ván #5 (2026-12-27): banner Janna, lvl 2 `0/2`, lvl 3 `0/4`. Cần đọc banner encounter đầu trận trước khi chốt tempo lên cấp.
 - `augmentTiers` toàn cục: `tft-stat-api/augments_tiers` → `content.content.tierList[].label` (S/A/B/C/D) + `content.content.tags`.
 - `comp_augment_tiers?cluster_id=431` trả về JSON cho nhiều comp cùng lúc (không cần `comp=`).
 - Patch: `games?days=3` → rows `{day, srq:[server, rank, queue], patch:[ver, letter], count}`; day 0 là mới nhất → "19.2"+"b" = `19.2b`.
