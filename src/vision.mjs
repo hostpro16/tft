@@ -24,6 +24,9 @@ function candidateModels(explicit) {
   const now = Date.now();
   const ready = all.filter((m) => !(modelCooldownUntil.get(m) > now));
   if (preferredModel && ready.includes(preferredModel)) return [preferredModel, ...ready.filter((m) => m !== preferredModel)];
+  // Tất cả model đang cooldown (vd deploy vừa timeout, free hết quota 429):
+  // vẫn thử lại model chính thay vì bỏ cuộc ngay → tránh auto đứng yên 2–10 phút.
+  if (!ready.length) return [all[0]];
   return ready;
 }
 
@@ -44,6 +47,7 @@ async function callWithFallback({ step, fnName, explicitModel, sessionId, files,
   if (!explicitModel && openRouterAvailable()) {
     for (const orModel of OPENROUTER.models) {
       if (signal?.aborted) return cancelled();
+      if (!openRouterAvailable()) break; // 402/401 ở model đầu → nghỉ cả OpenRouter, khỏi thử model sau
       log.step(step, fnName, "call OpenRouter", { model: orModel, image: files?.[0] ? "yes" : "no", promptChars: prompt.length });
       const r = await openRouterChat({
         model: orModel,

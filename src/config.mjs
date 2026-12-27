@@ -59,7 +59,7 @@ export const OPENROUTER = Object.freeze({
 // How long to skip a failed OpenCode model before trying it again (ms).
 export const MODEL_COOLDOWN = Object.freeze({
   quotaMs: Number(process.env.TFT_MODEL_QUOTA_COOLDOWN_MS || 10 * 60 * 1000),
-  timeoutMs: Number(process.env.TFT_MODEL_TIMEOUT_COOLDOWN_MS || 2 * 60 * 1000),
+  timeoutMs: Number(process.env.TFT_MODEL_TIMEOUT_COOLDOWN_MS || 20 * 1000),
   errorMs: Number(process.env.TFT_MODEL_ERROR_COOLDOWN_MS || 60 * 1000),
 });
 
