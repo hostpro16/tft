@@ -54,3 +54,17 @@
 **Nhận xét nhanh:** PvE là "nhịp làm việc" chứ không nghỉ — 1-2→1-4 mua tướng/xếp board/lắp đồ; 2-7 chỉ reposition; **3-7 là cú đẩy tempo (Mua XP 7 nhát sau quái → lv8 @ 4-1)**; 4-7 chỉ nhặt/lắp đồ thưởng + giữ tiền; 5-7→6-x dốc tiền roll sau khi nhà tranh bị loại. Mật độ: 3-7 ≈ 47 input/phút, 4-7 ≈ 26/phút — cao hơn hẳn nhịp PvP cùng giai đoạn (3-1 ≈ 6.5/phút, 5-2 ≈ 3.9/phút).
 
 **Tool fix kèm theo:** `classifyInputPoint()` chỉ tính thẻ augment khi `screenType === "augment_choice"` (trước đó click/kéo giữa bàn bị đếm nhầm thành `augment:*`) → lắp đồ 36→42 lần, vùng click chuẩn hơn; test 125/125 pass.
+
+## Ván #5 — Học chơi HẠNG 6 (Cổ Điển · Jhin, 2026-12-27)
+
+- Session `g1798399136949` · ~29 phút · 260 ảnh · 59 snapshot · 180 click · 132 kéo · 0 phím · **hạng 6** (loại ~5-4).
+- **Encounter đầu trận:** **Janna – Cheaper Levels** ("Janna giảm chi phí của mỗi cấp độ đi 2 XP.") — xác nhận thực tế: lvl 2 `0/2`, lvl 3 `0/4` (lvl 3→4 giảm từ 6 còn 4 XP). Xem `docs/TIMELINE.md` mục 5 + `docs/DATA.md` mục 5b.
+- **Kinh tế/tempo:** giữ máu rất tốt stage 2–3 (100→84 máu tới 4-1, đúng kế hoạch không roll sớm); lv7 @4-2, lv8 @4-5; 18 lần mua XP (~72 vàng), 17 lần roll (~34 vàng). Không có lõi kinh tế mạnh kiểu Bừa Bộn/Kỷ Nguyên như Ván #4; augment 2-1 (Phân Nhánh / Xây Dựng Đội Hình / Mã Gian Lận), 3-2 (Tụ Điện II / Hình Nhân Hiến Tế / Ăn Trộm–Piñata).
+- **Contest 3 nhà:** ngoài mình còn **morzen** (lên 9 nhờ augment kinh tế chuẩn) và **VIT SETBUKO** (lên 2★ Jhin + Thresh) cùng chơi Cổ Điển/Jhin → pool 4-cost bị chia 3. Dốc vàng lên 8 @4-5 (40→8→1 vàng) xoay 17 lần vẫn không ra Jhin; không còn tiền nâng cấp board.
+- **Diễn biến máu:** 84 máu tới 4-1 → 74 @4-2 → 62 @4-5 → 52 → 36 @4-7 → 22 @5-2 → 7 @5-2 (thua morzen lv9 mất 29 máu) → loại ~5-4, hạng 6 (lúc đó VIT 69, Hi Im 47, mình 22, Gottmann 21, morzen 19).
+- **Đồ:** chỉ ghép 1 lần, lắp 23 lần; nhiều mảnh lẻ tồn bench qua stage 4 (BF, Tear, Rod, Bow, Belt, Cloak, Vest) — thiếu món damage chuẩn cho carry; đồ tank/chống chịu đắp tương đối nhiều.
+- **Bài học chính:**
+  1. **3-way contest → bỏ kế hoạch 4-cost 2★ ngay từ 3-2/4-1**, pivot sang hướng ít tranh dùng chung đồ AD (Trickshot Draven/Kai'Sa 53.4%, Juggernaut Ashe 53.9%, Gu Feng Xayah 50.2%) hoặc chốt carry Mel/Vladimir trong khung Cổ Điển. Không dốc vàng đuổi Jhin/Thresh khi 2 nhà khác cùng hướng (khác Ván #4 chỉ 1 nhà contest máu thấp).
+  2. **Không lên 8 khi chỉ có ~40 vàng**: lên 8 @4-5 ngốn gần hết vàng → board yếu dần, mất 12–16 máu/vòng. Chỉ lên 8 khi còn ≥30–40 vàng roll (hoặc có augment kinh tế); nếu máu 30–40 thì roll chốt board đủ mạnh giữ top 4.
+  3. **Ghép đồ sớm**: ưu tiên 1–2 món tank cho frontline 2★ + món damage chuẩn cho carry; đừng để 6–8 mảnh lẻ tồn bench qua stage 4.
+- **Vision noise (vẫn còn):** `analyze-learn` ghi comp là "Jazz · Bard" gần như cả trận, board/2★ = 0, round 4-7 lệch — số liệu máu/cấp/click dùng được, còn comp/board phải đối chiếu ảnh shot.
