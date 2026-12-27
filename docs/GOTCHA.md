@@ -101,3 +101,11 @@ Nguyên nhân chuỗi (đã fix):
 - Ảnh đầu trận (stage 1 / 2-1) thường **chưa cần soi lobby**; auto-scout kích hoạt từ 2-2 trở đi hoặc các mốc 3-2 / 4-1 / 4-2 / 5-1.
 - Auto-scout **không tự bấm vào game** (không inject input). Anh ViAn tự bấm qua bàn đối thủ, app chụp định kỳ (~2.6s/lần, tối đa 5 lần / 24s) và tự nhận diện màn hình scout. Nếu OpenCode bảo `isScout=false` (ảnh vẫn là board mình) thì bỏ qua.
 - `shouldScout`: `lastScoutAt = 0` nghĩa là "chưa từng soi" (dùng `Infinity`), đừng tính `now - 0` vì `now` epoch ms sẽ ra rất lớn (đã fix, có test).
+
+## Auto-play — các bẫy Ván #6 (2026-12-27)
+
+- **`win.isFocused()` trả true "ma" với overlay always-on-top:** dù OS foreground là cửa sổ game `TFT`, guard vẫn báo `"overlay đang có focus"` → auto đứng yên, click/place/augment đều fail (Ván #6 kẹt ở 2-1 augment). Fix: `guardInput()` chỉ coi overlay focused khi foreground thực tế KHÔNG phải game (`gameTitleOk(fg.title)`); khi overlay thật sự focus thì `gameTitleOk` cũng đã chặn.
+- **OpenRouter hết credit (402):** mỗi lượt vision gọi 2 model OpenRouter fail 402 rồi mới fallback OpenCode → chậm + spam WARN. Fix: circuit breaker 10 phút trong `openrouter.mjs` (402/401/403 → `openRouterAvailable()` false, bỏ qua ngay).
+- **Crop cột đồ gọi vision mỗi lượt trên mọi màn:** khi item còn placeholder `?`, `applyItemDetection()` gọi `readItemColumn` ở cả combat/augment → cộng thêm 4–15s/lượt, trễ timer augment. Fix: chỉ đọc crop khi `screenType === "planning"`; thất bại thì nghỉ 20s (`itemCropCooldownUntil`).
+- **Vision đọc nhầm planning (1-4, có shop + đồng hồ 19s) thành `combat`:** policy nhánh combat chỉ chờ/đi orb, không mua/place tướng. Fix: thêm quy tắc rõ trong prompt `prompts.mjs` (planning = shop + đồng hồ + quân đứng chờ, kể cả PvE 1-x; combat chỉ khi thấy giao tranh thật).
+- **Guard foreground khi anh ViAn gõ chat:** đang auto mà chuyển sang cửa sổ khác là auto tạm dừng ngay (`game chua ? foreground - t?m ch?`, không tính lỗi). Muốn auto chạy tiếp phải click lại giữa cửa sổ game TFT (đừng click overlay nhỏ).
