@@ -2,6 +2,7 @@
 
 > Cập nhật: 2026-12-28. Hand chỉ **thực thi input + log**; không chụp màn hình, không nhìn ảnh, không quyết định game.
 > Toạ độ dùng chung: `(u, v) ∈ [0, 1]` theo **client area** của cửa sổ game TFT (gốc trên-trái, pixel vật lý).
+> **Bản chính thức hiện là C# .NET 11:** `TftAdvisor.Core/Hand/*.cs` (Geometry, Gesture, Profile, Logger, Win32Driver, HandController, McpServer) + `TftAdvisor.Core/Brain/JevClient.cs` + `TftHand.Mcp/Program.cs`; bảng file `.mjs` bên dưới chỉ là lịch sử bản Node trước khi migrate (xem docs/CSHARP.md).
 
 ## 1. Thành phần
 

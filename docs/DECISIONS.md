@@ -92,3 +92,10 @@
 - ✅ **Không ghi log bàn phím/chuột**, không inject input, bỏ koffi và input-win/ction-safety/utoplay-*/learn-*/game-layout/item-detect. Chỉ lưu **ảnh thuần** (data/sessions/<trận>/).
 - ✅ **Tiết kiệm token:** không polling nền; chỉ gọi vision khi bấm F8/F9; ảnh trùng (sha1) → dùng lại kết quả, bỏ qua vision; không tự soi lobby (bấm F9 thủ công); tắt narrative LLM (engine advice đủ); TFT_OPENROUTER_MAX_TOKENS mặc định 800.
 - ✅ **Chụp ảnh đúng thời điểm quan trọng:** user bấm F8 lúc planning (shop+vàng+đồng hồ) / augment / carousel / sau roll; F9 khi mở bàn đối thủ. Overlay hướng dẫn trực tiếp.
+
+## G. Chuyển toàn bộ project sang C# .NET 11 (2026-12-28)
+
+- ✅ [2026-12-28, anh ViAn chốt] Toàn bộ app chuyển sang **C# / .NET 11 (WinForms)**: solution `TftAdvisor.slnx` gồm `TftAdvisor.Core`, `TftAdvisor.App` (overlay WinForms), `TftAdvisor.Cli`, `TftHand.Mcp`, `TftAdvisor.Tests` (test console không NuGet).
+- ✅ Hand viết lại C# (P/Invoke `user32.dll`: `SetCursorPos`/`mouse_event`/`keybd_event`/`GetClientRect`/`ClientToScreen`/`EnumWindows`/`RegisterHotKey`), không còn koffi/Electron. Jev Decisions API client + MCP stdio server cũng bằng C#.
+- ✅ Giữ nguyên contract/hành vi: toạ độ `(u,v)` client-area, guard, profile calibration, log `data/logs/hand-flow.jsonl` 500 dòng, cache ảnh SHA1, max_tokens 800, không narrative LLM.
+- Node/Electron cũ giữ tạm làm tham chiếu, không còn là bản chính thức. Chi tiết `docs/CSHARP.md`.

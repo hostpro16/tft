@@ -5,7 +5,10 @@
 
 ## Dự án là gì
 
-Tool **TFT Quân Sư** cho Windows (Electron) — **chế độ quân sư thuần logic (chốt 2026-12-27)**: anh ViAn bấm **F8 Phân tích** / **F9 Soi lobby** → app chụp **1 ảnh** tại thời điểm quan trọng → AI đọc trận (OpenRouter/OpenCode, có fallback) → engine logic (`advisor.mjs`) đối chiếu kho tri thức MetaTFT (Set 19, filter: Ranked · patch mới nhất · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational) → hiển thị lời khuyên trên overlay.
+Tool **TFT Quân Sư** cho Windows — **C# .NET 11 / WinForms (chuyển từ Electron 2026-12-28)**, chế độ quân sư thuần logic: anh ViAn bấm **F8 Phân tích** / **F9 Soi lobby** → app chụp **1 ảnh** tại thời điểm quan trọng → AI đọc trận (OpenRouter/OpenCode, có fallback) → engine logic (`TftAdvisor.Core/Advisor.cs`) đối chiếu kho tri thức MetaTFT (Set 19, filter: Ranked · patch mới nhất · Last 3 Days · Diamond+ · Top 4 Rate · bỏ Situational) → hiển thị lời khuyên trên overlay WinForms.
+
+- **Solution C#:** `TftAdvisor.slnx` gồm `TftAdvisor.Core`, `TftAdvisor.App` (WinForms `TftQuanSu.exe`), `TftAdvisor.Cli`, `TftHand.Mcp`, `TftAdvisor.Tests` (test console không NuGet). Build: `dotnet build TftAdvisor.slnx`; chạy: `dotnet run --project TftAdvisor.App`; test: `dotnet run --project TftAdvisor.Tests`. Chi tiết `docs/CSHARP.md`.
+- Node/Electron cũ (`src/*.mjs`, `scripts/*.mjs`, `package.json`) đã xoá khỏi repo (còn trong git history); bản chính thức là C#. Test fixture còn ở `test/fixtures/parsed-sample.json`.
 
 - **ĐÃ XOÁ auto-play & Học chơi (2026-12-27):** không inject chuột/phím, không đọc/log bàn phím/chuột, không koffi. Chỉ **lưu ảnh thuần** (`data/sessions/<trận>/*.jpg`) do người dùng chủ động chụp. Không gọi narrative LLM; engine quân sư thuần logic.
 - **Tiết kiệm token:** không polling nền; ảnh trùng lần phân tích trước → cache, không gọi lại vision; không tự soi lobby (F9 thủ công); `max_tokens` vision 800.
@@ -29,6 +32,7 @@ Tool **TFT Quân Sư** cho Windows (Electron) — **chế độ quân sư thuầ
 | `docs/GOTCHA.md` | Bẫy/lỗi đã gặp, cách tránh |
 | `docs/ENVIRONMENT.md` | Máy, phiên bản, biến môi trường (KHÔNG bao giờ in giá trị key) |
 | `docs/HAND.md` | ★ Hand mới (Windows input + guard + profile + log JSONL 500 dòng) + MCP tools + Jev Decisions API |
+| `docs/CSHARP.md` | ★ Solution C# .NET 11 (Core/App/Cli/Mcp/Tests), lệnh build/test/chạy, MCP config |
 | `docs/OPENSKY.md` | Tóm tắt nghiên cứu repo Opensky (repo gốc đã xoá khỏi docs cho nhẹ) |
 | `docs/superpowers/specs/` | Bản thiết kế (advisor, auto-play) |
 | `docs/superpowers/plans/` | Kế hoạch thi công |

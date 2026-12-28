@@ -1,4 +1,7 @@
 node_modules/
+bin/
+obj/
+data/hand/
 data/sessions/
 data/logs/
 data/history/

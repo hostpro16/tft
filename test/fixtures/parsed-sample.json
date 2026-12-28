@@ -1,0 +1,16 @@
+{
+  "screenType": "planning",
+  "roundId": "3-5",
+  "level": 6,
+  "gold": 91,
+  "hp": 30,
+  "timeLeftSec": 11,
+  "shop": ["Taric", "Olaf", "Swain", "Gnar", "Taric"],
+  "board": ["Lulu", "Seraphine", "Seraphine", "Jhin"],
+  "bench": ["Thresh", { "name": "Vladimir", "star": 2 }],
+  "items": ["Găng Đấu Tập", "Kiếm B.F."],
+  "augmentsOffered": [],
+  "augmentsOwned": ["Bừa Bộn"],
+  "traits": ["2 Rock", { "name": "Ngôi Đạo", "count": 3 }],
+  "orbs": [{ "x": 400, "y": 500 }, { "x": 20, "y": 20 }]
+}

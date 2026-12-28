@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="TftAdvisor.App/TftAdvisor.App.csproj" />
+  <Project Path="TftAdvisor.Cli/TftAdvisor.Cli.csproj" />
+  <Project Path="TftAdvisor.Core/TftAdvisor.Core.csproj" />
+  <Project Path="TftAdvisor.Tests/TftAdvisor.Tests.csproj" />
+  <Project Path="TftHand.Mcp/TftHand.Mcp.csproj" />
+</Solution>
