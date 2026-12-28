@@ -38,6 +38,17 @@ npm start              # mở overlay, tự nạp KB nếu cần; chờ pill REA
 3. Mở bàn đối thủ → bấm **👁 Soi lobby (F9)** nếu muốn cập nhật lobby.
 4. Phím khác: **F5** nạp tri thức · **F6** trận mới · **F7** ẩn/hiện overlay · nút **Dừng** để huỷ chụp/đọc đang chạy.
 
+### Hand mới (MCP + Jev) — nền cho tự chơi sau này
+
+```powershell
+node scripts/hand-test.mjs info          # client rect + profile (không gửi input)
+node scripts/hand-test.mjs selftest      # self-test toạ độ (u,v) <-> pixel
+node scripts/hand-calibrate.mjs          # ghi mẫu kéo-thả thật trong TFT → profile
+node scripts/hand-mcp.mjs                # MCP stdio server (click_at/drag/press_key/scroll/jev_decide…)
+node scripts/hand-test.mjs log --errors  # đọc 500 dòng cuối data/logs/hand-flow.jsonl
+```
+Chi tiết: [docs/HAND.md](docs/HAND.md).
+
 ### Lịch sử ván & bài học
 
 ```powershell

@@ -14,11 +14,17 @@
     "logs:err": "node scripts/show-log.mjs 80 ERROR",
     "smoke": "node scripts/smoke-electron.mjs",
     "smoke:pipeline": "node scripts/smoke-pipeline.mjs",
-    "check": "node --check src/main.mjs && node --check src/advisor.mjs && node --check src/vision.mjs && node --check src/opencode.mjs && node --check src/openrouter.mjs && node --check src/timeline.mjs && node --check src/kb.mjs && node --check src/run-guard.mjs && node --check src/capture-plan.mjs && node --check src/window-bounds.mjs && node --check src/preload.cjs && node --check src/renderer/renderer.js && node --check scripts/sync-meta.mjs && node --check src/media-gc.mjs && node --check src/history.mjs && node --check scripts/history.mjs",
+    "check": "node --check src/main.mjs && node --check src/advisor.mjs && node --check src/vision.mjs && node --check src/opencode.mjs && node --check src/openrouter.mjs && node --check src/timeline.mjs && node --check src/kb.mjs && node --check src/run-guard.mjs && node --check src/capture-plan.mjs && node --check src/window-bounds.mjs && node --check src/preload.cjs && node --check src/renderer/renderer.js && node --check src/hand/logger.mjs && node --check src/hand/geometry.mjs && node --check src/hand/profile.mjs && node --check src/hand/gesture.mjs && node --check src/hand/win32.mjs && node --check src/hand/index.mjs && node --check src/hand/mcp.mjs && node --check src/brain/jev.mjs && node --check scripts/hand-test.mjs && node --check scripts/hand-calibrate.mjs && node --check scripts/hand-mcp.mjs && node --check scripts/sync-meta.mjs && node --check src/media-gc.mjs && node --check src/history.mjs && node --check scripts/history.mjs",
     "match:new": "node scripts/setup-match.mjs",
-    "history": "node scripts/history.mjs"
+    "history": "node scripts/history.mjs",
+    "hand:test": "node scripts/hand-test.mjs",
+    "hand:calibrate": "node scripts/hand-calibrate.mjs",
+    "hand:mcp": "node scripts/hand-mcp.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
   }
 }

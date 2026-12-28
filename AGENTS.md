@@ -28,6 +28,7 @@ Tool **TFT Quân Sư** cho Windows (Electron) — **chế độ quân sư thuầ
 | `docs/AUTOPLAY.md` | (đã xoá — chế độ auto-play bị bỏ 2026-12-27; app chỉ còn quân sư) |
 | `docs/GOTCHA.md` | Bẫy/lỗi đã gặp, cách tránh |
 | `docs/ENVIRONMENT.md` | Máy, phiên bản, biến môi trường (KHÔNG bao giờ in giá trị key) |
+| `docs/HAND.md` | ★ Hand mới (Windows input + guard + profile + log JSONL 500 dòng) + MCP tools + Jev Decisions API |
 | `docs/OPENSKY.md` | Tóm tắt nghiên cứu repo Opensky (repo gốc đã xoá khỏi docs cho nhẹ) |
 | `docs/superpowers/specs/` | Bản thiết kế (advisor, auto-play) |
 | `docs/superpowers/plans/` | Kế hoạch thi công |
