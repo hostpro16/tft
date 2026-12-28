@@ -1,0 +1,22 @@
+# .NET
+bin/
+obj/
+publish/
+TestResults/
+*.user
+.vs/
+*.suo
+
+# Local logs / captures
+*.log
+captures/
+*.tmp
+
+# Secrets / môi trường cục bộ
+.env
+.env.*
+!.env.example
+
+# Rider/VS Code local
+.idea/
+.vscode/

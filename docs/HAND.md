@@ -3,6 +3,9 @@
 > Cập nhật: 2026-12-28. Hand chỉ **thực thi input + log**; không chụp màn hình, không nhìn ảnh, không quyết định game.
 > Toạ độ dùng chung: `(u, v) ∈ [0, 1]` theo **client area** của cửa sổ game TFT (gốc trên-trái, pixel vật lý).
 > **Bản chính thức hiện là C# .NET 11:** `TftAdvisor.Core/Hand/*.cs` (Geometry, Gesture, Profile, Logger, Win32Driver, HandController, McpServer) + `TftAdvisor.Core/Brain/JevClient.cs` + `TftHand.Mcp/Program.cs`; bảng file `.mjs` bên dưới chỉ là lịch sử bản Node trước khi migrate (xem docs/CSHARP.md).
+>
+> **Window target override:** env `TFT_HAND_WINDOW_RE` đổi regex window đích cho hand (mặc định `^(?:TFT|Teamfight Tactics|League of Legends)\b`). Ví dụ khi điều khiển Riot Client: `$env:TFT_HAND_WINDOW_RE='^Riot Client$'`; LoL client: `$env:TFT_HAND_WINDOW_RE='^League of Legends$'`.
+> **Task playbook & adaptive runner:** xem [`docs/TASKS.md`](TASKS.md) (Task #01: Bật LoL → TFT Xếp Hạng → chấp nhận trận → vào trận; chạy `dotnet run --project TftAdvisor.Cli -- task run task-01`).
 
 ## 1. Thành phần
 
@@ -101,3 +104,11 @@ Kết quả trả về: `{ok, action_id, clicked_screen/from_screen/to_screen, n
 - Hand **không tự biết** mục tiêu nào là tướng/ô hợp lệ — Brain/LLM phải cung cấp `(u,v)` đã validate; sau thao tác cần Eye/verify kiểm chứng (chưa làm trong module này).
 - Chưa có tool ngữ nghĩa kiểu `move_champion/roll_shop` — sẽ thêm khi có profile toạ độ + eye.
 - Input mô phỏng vẫn có rủi ro ToS/anti-cheat; chỉ test nhỏ trước.
+
+## 7. Task #01 & bẫy focus (2026-12-28)
+
+- Xem [`docs/TASKS.md`](TASKS.md). Chạy adaptive: `dotnet run --project TftAdvisor.Cli -- task run task-01 --minutes 12`.
+- Env `TFT_HAND_WINDOW_RE` đổi regex window đích (`^Riot Client$` / `^League of Legends$` / mặc định TFT).
+- Hand guard đòi target foreground; phải focus window trước khi click; `CopyFromScreen` cần window hiển thị trên cùng nếu không ảnh sẽ chụp nhầm app khác.
+- Riot Client minimize sau khi bấm Play → `ShowWindow(SW_RESTORE=9)` khi focus lại.
+- Lần chạy thật 2026-12-28: `task run task-01` tự bấm BẮT ĐẦU → chờ queue → bấm CHẤP NHẬN → loading → `in_game` (31 bước, ảnh ở `data/tasks/runs/<runId>/`).

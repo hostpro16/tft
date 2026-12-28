@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using TftAdvisor.Core;
+using TftAdvisor.Core.Tasks;
 
 namespace TftAdvisor.Tests;
 
@@ -212,6 +213,54 @@ public static class Program
             Eq(History.MaxRoundId("3-7", "3-5"), "3-7");
             Eq(History.MaxRoundId(null, "2-1"), "2-1");
             Eq(History.NextMatchNumber() >= 1, true);
+        });
+
+        Run("Task01Playbook: parse vision JSON + adaptive state->action mapping (TASK-01)", () =>
+        {
+            var click = Task01Playbook.Parse("```json\n{\"state\":\"mode_select\",\"button_text\":\"XẾP HẠNG\",\"u\":0.5656,\"v\":0.374,\"confidence\":0.92}\n```");
+            Eq(click.State, "mode_select");
+            Eq(click.Action, "click");
+            Eq(click.ButtonText, "XẾP HẠNG");
+            Check(click.U > 0.5 && click.V > 0.3, "uv parsed");
+            var home = Task01Playbook.Parse("{\"state\":\"home\",\"u\":0.894,\"v\":0.931,\"confidence\":0.9}");
+            Eq(home.Action, "click");
+            var lobby = Task01Playbook.Parse("{\"state\":\"ranked_lobby\",\"u\":0.89,\"v\":0.94,\"confidence\":0.97}");
+            Eq(lobby.Action, "click");
+            var queue = Task01Playbook.Parse("{\"state\":\"queue\",\"u\":null,\"v\":null,\"confidence\":0.93}");
+            Eq(queue.Action, "wait");
+            var found = Task01Playbook.Parse("{\"state\":\"match_found\",\"u\":0.9,\"v\":0.5,\"confidence\":0.8}");
+            Eq(found.Action, "click");
+            var ingame = Task01Playbook.Parse("{\"state\":\"in_game\",\"u\":null,\"v\":null,\"confidence\":0.99}");
+            Eq(ingame.Action, "done");
+            var low = Task01Playbook.Parse("{\"state\":\"home\",\"u\":0.5,\"v\":0.5,\"confidence\":0.1}");
+            Eq(low.Action, "wait");
+            var missing = Task01Playbook.Parse("{\"state\":\"home\",\"confidence\":0.9}");
+            Eq(missing.Action, "invalid");
+            var bad = Task01Playbook.Parse("không phải json");
+            Eq(bad.Action, "invalid");
+        });
+
+        Run("InGamePlaybook: parse phase/round/gold/shop/buttons/orbs + timeline planning gate", () =>
+        {
+            var st = InGamePlaybook.Parse("{\"phase\":\"planning\",\"round\":\"2-1\",\"gold\":3,\"confidence\":0.95,\"shop_slots\":[{\"u\":0.31,\"v\":0.91},{\"u\":0.4,\"v\":0.91},{\"u\":0.49,\"v\":0.91},{\"u\":0.59,\"v\":0.91},{\"u\":0.69,\"v\":0.91}],\"reroll\":{\"u\":0.2,\"v\":0.95},\"buy_xp\":{\"u\":0.2,\"v\":0.87},\"orbs\":[{\"u\":0.3,\"v\":0.4}]}");
+            Eq(st.Phase, "planning");
+            Eq(st.Round, "2-1");
+            Eq(st.Gold, 3d);
+            Eq(st.ShopSlots.Count, 5);
+            Eq(st.ShopSlots[0].U, 0.31);
+            Eq(st.Reroll.V, 0.95);
+            Eq(st.BuyXp.U, 0.2);
+            Eq(st.Orbs.Count, 1);
+            Eq(InGamePlaybook.IsPlanning(st), true);
+            Eq(InGamePlaybook.TargetFor(st, "task-03").V, 0.949);
+            Eq(InGamePlaybook.SlotsFor(st)[0].U, 0.306);
+            var combat = InGamePlaybook.Parse("{\"phase\":\"combat\",\"round\":\"2-2\",\"gold\":0,\"confidence\":0.9,\"shop_slots\":[],\"orbs\":[]}");
+            Eq(InGamePlaybook.IsPlanning(combat), false);
+            Eq(combat.ShopSlots.Count, 5); // fallback TFT 16:9 coords
+            Eq(InGamePlaybook.TargetFor(combat, "task-04").V, 0.874);
+            var bad = InGamePlaybook.Parse("not json");
+            Eq(bad.Phase, "other");
+            Eq(InGamePlaybook.IsPlanning(bad), false);
         });
 
         try

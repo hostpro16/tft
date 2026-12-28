@@ -33,6 +33,8 @@ Tool **TFT Quân Sư** cho Windows — **C# .NET 11 / WinForms (chuyển từ El
 | `docs/ENVIRONMENT.md` | Máy, phiên bản, biến môi trường (KHÔNG bao giờ in giá trị key) |
 | `docs/HAND.md` | ★ Hand mới (Windows input + guard + profile + log JSONL 500 dòng) + MCP tools + Jev Decisions API |
 | `docs/CSHARP.md` | ★ Solution C# .NET 11 (Core/App/Cli/Mcp/Tests), lệnh build/test/chạy, MCP config |
+| `docs/TASKS.md` | ★ Task playbook cho hand (Task #01: Bật LoL → TFT Xếp Hạng → accept → vào trận), phân loại engine task-agnostic vs TASK-01-ONLY, lệnh `tft-cli task run task-01` |
+| `docs/SKILLS.md` | ★ Học kĩ năng kiểu brain_eye_hand: copy `brain_eye_hand/` vào repo, gõ tên kĩ năng ("mua tướng") + bấm Học → Phân tích tự lưu `data/skills/<slug>/flow.json` + `meta.json`; xem bằng `tft-cli skill list` |
 | `docs/OPENSKY.md` | Tóm tắt nghiên cứu repo Opensky (repo gốc đã xoá khỏi docs cho nhẹ) |
 | `docs/superpowers/specs/` | Bản thiết kế (advisor, auto-play) |
 | `docs/superpowers/plans/` | Kế hoạch thi công |
@@ -219,3 +221,12 @@ node scripts/probe-input.mjs  # đọc screen/cursor/foreground/TFT bounds (khô
 - **Tiết kiệm token:** chỉ gọi vision khi bấm F8/F9; ảnh trùng sha1 → cache kết quả; không tự soi lobby (F9 thủ công); không gọi narrative LLM; max_tokens vision = 800. KB/playbook local.
 - **Thời điểm chụp:** anh ViAn bấm F8 lúc planning/augment/carousel/sau roll (mốc quan trọng); F9 khi mở bàn đối thủ.
 - **Test:** npm test 53/53 pass; npm run check OK. App đã restart bản mới.
+
+
+## Task #01 cho hand (2026-12-28) — học từ brain_eye_hand commit 81ebce8
+
+- Đọc `docs/TASKS.md` trước khi làm task mới cho hand. Nguyên tắc: engine task-agnostic (`TftAdvisor.Cli/TaskRunner.cs`, `Hand/*`, `Vision.cs`) tách khỏi playbook từng task (`TftAdvisor.Core/Tasks/Task01Playbook.cs`, đánh dấu `TASK-01-ONLY`).
+- **Task #01** = bật LoL → TFT Xếp Hạng → chấp nhận trận → vào trận thành công. Chạy: `dotnet run --project TftAdvisor.Cli -- task run task-01 --minutes 12` (adaptive: tự chụp màn hình TFT, vision trả JSON state + uv nút, hand focus rồi click; queue thì chờ; match_found thì bấm CHẤP NHẬN).
+- Kiến thức chuẩn: hand cần window foreground trước khi click (guard `window_not_foreground`); chụp `CopyFromScreen` cũng cần focus đúng window; env `TFT_HAND_WINDOW_RE` đổi regex window đích (`^Riot Client$`, `^League of Legends$`, mặc định TFT); toạ độ (u,v) theo client area từng window; Riot Client bị minimize sau khi bấm Play → `ShowWindow(SW_RESTORE)`.
+- Log task: `data/tasks/runs/<runId>/step-*.jpg`, `data/tasks/run-latest.log`, `data/logs/hand-flow.jsonl` (events `task.run.start|decision|action|run.end`). Test: `Task01Playbook` trong `TftAdvisor.Tests`.
+- Lần chạy thật 2026-12-28: `task run task-01` tự bấm BẮT ĐẦU (bước 1), chờ queue (2–13), bấm CHẤP NHẬN (14–22), loading (23–30), `in_game` vòng 1-1 (31) → thành công.

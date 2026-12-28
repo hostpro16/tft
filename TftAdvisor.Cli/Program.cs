@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using TftAdvisor.Core;
+using TftAdvisor.Core.Tasks;
 
 namespace TftAdvisor.Cli;
 
@@ -71,11 +72,87 @@ public static class Program
                 Console.Error.WriteLine("Dùng: tft-cli history list|lessons|note \"...\"");
                 return 2;
             }
+            case "skill":
+            {
+                var sub = rest.FirstOrDefault() ?? "list";
+                var skillsDir = Path.Combine(Config.Root, "data", "skills");
+                if (sub == "list")
+                {
+                    if (!Directory.Exists(skillsDir))
+                    {
+                        Console.WriteLine("(chưa có kĩ năng nào — học bằng brain_eye_hand LearnReplay: gõ tên kĩ năng + bấm Học → Phân tích)");
+                        return 0;
+                    }
+                    var dirs = Directory.GetDirectories(skillsDir).OrderBy(d => d).ToList();
+                    if (dirs.Count == 0) Console.WriteLine("(chưa có kĩ năng nào)");
+                    foreach (var d in dirs)
+                    {
+                        var meta = JsonUtil.TryParseFile(Path.Combine(d, "meta.json")) as JsonObject;
+                        if (meta == null) continue;
+                        Console.WriteLine($"{JsonUtil.Str(meta, "name") ?? Path.GetFileName(d)} | slug={JsonUtil.Str(meta, "slug") ?? Path.GetFileName(d)} | steps={JsonUtil.Num(meta, "steps_count") ?? 0} | vision={JsonUtil.Num(meta, "vision_steps") ?? 0} | {JsonUtil.Str(meta, "summary") ?? ""}");
+                    }
+                    return 0;
+                }
+                if (sub == "show")
+                {
+                    var slug = rest.ElementAtOrDefault(1);
+                    var dir = string.IsNullOrWhiteSpace(slug) ? null : Path.Combine(skillsDir, slug);
+                    var metaFile = dir != null ? Path.Combine(dir, "meta.json") : null;
+                    if (metaFile == null || !File.Exists(metaFile))
+                    {
+                        Console.Error.WriteLine("Dùng: tft-cli skill list | skill show <slug>");
+                        return 2;
+                    }
+                    Console.WriteLine(File.ReadAllText(metaFile, Encoding.UTF8));
+                    return 0;
+                }
+                Console.Error.WriteLine("Dùng: tft-cli skill list | skill show <slug>");
+                return 2;
+            }
+            case "task":
+            {
+                var sub = rest.FirstOrDefault() ?? "help";
+                if (sub == "list")
+                {
+                    Console.WriteLine("task-01 | Bật LoL → TFT Xếp Hạng → chấp nhận trận → vào trận (adaptive vision loop)");
+                    Console.WriteLine("task-02 | Mua tướng lần lượt 5 vị trí shop (chờ planning)");
+                    Console.WriteLine("task-03 | Đổi lại (reroll) shop (chờ planning)");
+                    Console.WriteLine("task-04 | Mua XP nâng cấp (chờ planning)");
+                    Console.WriteLine("task-05 | Điều khiển linh thú tới nhặt orb vật phẩm (chuột phải, lặp tới khi hết orb)");
+                    return 0;
+                }
+                if (sub == "run")
+                {
+                    var id = rest.ElementAtOrDefault(1) ?? Task01Playbook.Id;
+                    var known = new[] { "task-01", "task-02", "task-03", "task-04", "task-05" };
+                    if (!known.Contains(id) && id != Task01Playbook.Id)
+                    {
+                        Console.Error.WriteLine($"Không rõ task \"{id}\" (hiện có: {string.Join(", ", known)})");
+                        return 2;
+                    }
+                    int minutes = id == "task-01" ? 12 : 5;
+                    var mi = rest.IndexOf("--minutes");
+                    if (mi >= 0 && mi + 1 < rest.Count && int.TryParse(rest[mi + 1], out var m) && m > 0) minutes = m;
+                    var opt = new TaskRunOptions
+                    {
+                        TaskId = id,
+                        WindowRegex = @"^(?:TFT|Teamfight Tactics)\b",
+                        MaxMinutes = minutes,
+                        DryRun = rest.Contains("--dry"),
+                    };
+                    if (id == Task01Playbook.Id || id == "task-01") return await TaskRunner.RunAsync(opt);
+                    return await TaskRunner.RunGameActionAsync(opt, id);
+                }
+                Console.Error.WriteLine("Dùng: tft-cli task list | task run task-01..05 [--minutes N] [--dry]");
+                return 2;
+            }
             default:
                 Console.WriteLine("TFT Quân Sư CLI (C#)\n" +
                     "  dotnet run --project TftAdvisor.Cli -- sync [--force]\n" +
                     "  dotnet run --project TftAdvisor.Cli -- setup-match \"ghi chú\"\n" +
-                    "  dotnet run --project TftAdvisor.Cli -- history list|lessons|note \"...\"");
+                    "  dotnet run --project TftAdvisor.Cli -- history list|lessons|note \"...\"\n" +
+                    "  dotnet run --project TftAdvisor.Cli -- task run task-01..05 [--minutes N] [--dry]\n" +
+                    "  dotnet run --project TftAdvisor.Cli -- skill list|show <slug>");
                 return 0;
         }
     }

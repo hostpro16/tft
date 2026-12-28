@@ -5,7 +5,11 @@ namespace TftAdvisor.Core.Hand;
 
 public static class TftPaths
 {
-    public static Regex GameWindowRegex { get; } = new(@"^(?:TFT|Teamfight Tactics|League of Legends)\b", RegexOptions.Compiled);
+    public static Regex GameWindowRegex { get; } =
+        new(Environment.GetEnvironmentVariable("TFT_HAND_WINDOW_RE") is { Length: > 0 } custom
+                ? custom
+                : @"^(?:TFT|Teamfight Tactics|League of Legends)\b",
+            RegexOptions.Compiled);
 
     /// <summary>Repo root: env TFT_ROOT, else nearest ancestor of AppContext.BaseDirectory containing "data/kb".</summary>
     public static string Root
